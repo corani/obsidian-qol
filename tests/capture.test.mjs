@@ -207,3 +207,44 @@ test("One Line capture without a query still appends normally and ignores querie
 	const other = "## On this day\n\n```oneline\nperiod: day\n```\n";
 	assert.equal(await captureOneLine("## One Line\n\nExisting text.\n\n" + other, "New entry."), "## One Line\n\nExisting text.\nNew entry.\n\n" + other);
 });
+
+test("One Line capture checks its tagged journal task in the same write as the entry", async () => {
+	for (const section of ["", "## One Line\n\nOld entry.\n", "## One Line\n\n```oneline\nperiod: day\n```\n"]) {
+		const content = "## Todo\n\n- [ ] One Line Journal #private\n- [ ] Another task\n\n" + section;
+		let writes = 0;
+		let saved;
+		const app = { vault: { read: async () => content, modify: async (_file, value) => { saved = value; writes++; } } };
+		await appendToSection(app, { path: "Selected-date.md" }, "One Line", "New entry.", true);
+		assert.equal(writes, 1);
+		assert.ok(saved.includes("- [x] One Line Journal #private\n- [ ] Another task"));
+		assert.ok(saved.includes("New entry."));
+		if (section.includes("```oneline")) assert.ok(saved.includes("New entry.\n\n```oneline"));
+	}
+});
+
+test("journal completion is limited to the configured Todo section and a matching unchecked task", async () => {
+	const content = [
+		"## Checklist", "", "```md", "- [ ] One Line Journal", "```",
+		"<!--", "- [ ] One Line Journal", "-->",
+		"- [x] One Line Journal #private", "- [-] One Line Journal",
+		"- [ ] One Line Journal research", "- [ ] Write One Line Journal",
+		"### Daily habits", "- [ ] One Line Journal #private",
+		"## Elsewhere", "- [ ] One Line Journal", "## One Line", "",
+	].join("\n");
+	let saved;
+	const app = { vault: { read: async () => content, modify: async (_file, value) => { saved = value; } } };
+	await appendToSection(app, { path: "Selected-date.md" }, "One Line", "New entry.", true, "Checklist");
+	assert.ok(saved.startsWith(content.slice(0, content.indexOf("## One Line")).replace("### Daily habits\n- [ ]", "### Daily habits\n- [x]")));
+});
+
+test("missing or already completed journal tasks are left alone, as are non-One-Line captures", async () => {
+	for (const prefix of ["", "## Todo\n- [x] One Line Journal #private\n", "## Todo\n- [ ] Another task\n"]) {
+		const saved = await captureOneLine(prefix + "## One Line\n", "New entry.");
+		assert.ok(saved.startsWith(prefix + "## One Line\n"));
+		assert.equal(saved.includes("[ ] One Line Journal"), false);
+	}
+	const content = "## Todo\n- [ ] One Line Journal\n\n## Notes\n";
+	let saved;
+	await appendToSection({ vault: { read: async () => content, modify: async (_file, value) => { saved = value; } } }, { path: "Daily.md" }, "Notes", "- [i] A note");
+	assert.ok(saved.includes("- [ ] One Line Journal"));
+});

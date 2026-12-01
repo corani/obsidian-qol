@@ -1,5 +1,6 @@
 import { App, TFile } from "obsidian";
 import { ConfirmModal } from "./modal";
+import { extractGoals } from "../goals/model";
 
 function getDailyNoteSettings(app: App): { folder: string; format: string; template: string } {
 	const plugin = (app as any).internalPlugins?.plugins?.["daily-notes"]?.instance;
@@ -87,9 +88,15 @@ export async function appendToSection(
 	sectionName: string,
 	line: string,
 	plainText = false,
+	todoSection = "Todo",
 ): Promise<void> {
 	const content = await app.vault.read(file);
 	const lines = content.split("\n");
+	if (plainText) {
+		const task = extractGoals(content, todoSection, false).find(task =>
+			task.status === " " && /^One Line Journal(?:\s+#\S+)*\s*$/i.test(task.text));
+		if (task) lines[task.line] = lines[task.line].replace("[ ]", "[x]");
+	}
 
 	// Find section heading (## SectionName, case-insensitive)
 	const headingRe = new RegExp(`^##\\s+${sectionName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
