@@ -1,5 +1,5 @@
 export interface BlockConfig {
-	period: "day" | "week";
+	period: "day" | "week" | "month" | "year";
 	title?: string;
 	showTitle?: boolean;
 	section?: string;
@@ -24,8 +24,8 @@ export function parseBlockConfig(source: string): BlockConfig {
 
 		switch (key) {
 			case "period":
-				if (value === "day" || value === "week") config.period = value;
-				else throw new ParseError(`Invalid period "${value}" -- must be "day" or "week".`);
+				if (value === "day" || value === "week" || value === "month" || value === "year") config.period = value;
+				else throw new ParseError(`Invalid period "${value}" -- must be "day", "week", "month", or "year".`);
 				break;
 			case "title":
 				config.title = value;
@@ -48,7 +48,7 @@ export function parseBlockConfig(source: string): BlockConfig {
 	}
 
 	if (!config.period) {
-		throw new ParseError('Missing required field "period" -- must be "day" or "week".');
+		throw new ParseError('Missing required field "period" -- must be "day", "week", "month", or "year".');
 	}
 
 	return config as BlockConfig;

@@ -119,6 +119,18 @@ export async function appendToSection(
 		if (/^#{3,}\s/.test(lines[i])) { directEnd = i; break; }
 	}
 
+	if (plainText) {
+		const queryStart = lines.findIndex((text, i) => i > headingIdx && i < directEnd && /^\s*(~{3,}|`{3,})\s*oneline(?:\s|$)/.test(text));
+		if (queryStart !== -1) {
+			let insertAt = queryStart;
+			while (insertAt > headingIdx + 1 && !lines[insertAt - 1].trim()) insertAt--;
+			const before = lines.slice(0, insertAt);
+			if (insertAt === headingIdx + 1) before.push("");
+			await app.vault.modify(file, [...before, ...buildLines(line, true), "", ...lines.slice(queryStart)].join("\n"));
+			return;
+		}
+	}
+
 	// Find the insertion anchor in the direct block.
 	// For checkbox lists: last top-level bullet (`- `) including all its sub-items.
 	// For plain text (One Line): last non-blank content line.

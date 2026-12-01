@@ -7,12 +7,12 @@ Configure all of them from one settings pane.
 
 ### One Line
 
-Renders a card block showing "One Line" journal entries from previous years (same day)
-or the current week. Place a `oneline` code fence in any daily or weekly note.
+Renders "One Line" journal entries from previous years (same day), or from the
+anchor date's week, month, or year. Place an `oneline` code fence in a review note.
 
 ````markdown
 ```oneline
-period:    day          # "day" or "week" (required)
+period:    day          # "day", "week", "month", or "year" (required)
 date:      2026-09-22   # YYYY-MM-DD or "today"
 title:     On this day  # overrides settings default
 section:   One Line     # heading to extract
@@ -20,6 +20,29 @@ limit:     5            # day mode only
 showtitle: false        # hide title bar for this block
 ```
 ````
+
+Month reviews show weekly summaries from the weekly notes' "One Line" sections.
+Expand a week to read its daily entries, indented underneath. Year reviews show
+monthly summaries, expanding into weeks and then days. Every group starts collapsed;
+the summary stays visible. **Expand all** / **Collapse all** controls affect every level.
+
+Write a summary under "One Line" in a weekly or monthly note, before or after an
+existing `oneline` query. Query blocks are excluded from summaries. A missing or
+empty section, or one containing only a query, shows "No summary yet" and still
+lets you expand the underlying entries. Existing review notes remain linked even
+when they have no summary or children. Missing review notes are represented when
+they have child entries; entirely absent branches are omitted. Notes are never
+created or rewritten by the block.
+
+Weeks run Monday-Sunday. A week spanning two months appears in both, with the same
+weekly summary but only that month's daily entries. Entries retain their full
+Markdown and source-note links, ordered oldest first. `limit` only applies to day mode.
+Configure weekly and monthly source folders in the One Line settings; review
+filenames use `YYYY-Www.md` and `YYYY-MM.md` respectively.
+
+The anchor date comes from the block's `date`, then the containing note's `date`
+frontmatter, then its filename (`YYYY-MM-DD`, `YYYY-Www`, `YYYY-MM`, or `YYYY`).
+Month and year titles show the selected month/year unless overridden by `title`.
 
 ### Birthdays
 
@@ -267,10 +290,11 @@ with a section per feature.
 | Show title | on | Show the block title bar by default |
 | Default title (day) | `On this day` | Title for `period: day` |
 | Default title (week) | `This week` | Title for `period: week` |
-| Default section | `One Line` | Heading to extract from each daily note |
+| Default section | `One Line` | Heading to extract from daily, weekly, and monthly notes |
 | Default limit | `5` | Max entries in day mode |
 | Daily notes folder | `Journal/Daily` | Folder containing `YYYY-MM-DD.md` notes |
 | Weekly notes folder | `Journal/Weekly` | Folder containing `YYYY-Www.md` notes |
+| Monthly notes folder | `Journal/Monthly` | Folder containing `YYYY-MM.md` notes |
 
 ### Birthdays
 

@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
 	stdin: {
-		contents: 'export { QuickCaptureModal } from "./src/capture/modal"; export { notices } from "obsidian";',
+		contents: 'export { QuickCaptureModal } from "./src/capture/modal"; export { appendToSection } from "./src/capture/inserter"; export { notices } from "obsidian";',
 		resolveDir: process.cwd(),
 		loader: "ts",
 	},
@@ -69,7 +69,7 @@ const { outputFiles } = await build({
 		},
 	}],
 });
-const { QuickCaptureModal, notices } = await import(
+const { QuickCaptureModal, appendToSection, notices } = await import(
 	`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
 );
 
@@ -179,4 +179,31 @@ test("retains the draft and reports submission failures", async () => {
 		console.error = previous;
 		f.close();
 	}
+});
+
+async function captureOneLine(content, text) {
+	let saved;
+	await appendToSection({ vault: { read: async () => content, modify: async (_file, value) => { saved = value; } } }, { path: "Daily.md" }, "One Line", text, true);
+	return saved;
+}
+
+test("One Line capture appends before the query and preserves the query and following content", async () => {
+	const query = "```oneline\nperiod: day\n\n\n# Keep this spacing\n```\n\nFollowing text.\n\n## Journal\nOther content.\n";
+	const first = await captureOneLine("## One Line\n\nExisting text.\n\n\n" + query, "New **entry**.\nContinued.");
+	assert.equal(first, "## One Line\n\nExisting text.\nNew **entry**. Continued.\n\n" + query);
+	assert.equal(await captureOneLine(first, "Another entry."), "## One Line\n\nExisting text.\nNew **entry**. Continued.\nAnother entry.\n\n" + query);
+});
+
+test("One Line capture handles a query-only section with either fence marker", async () => {
+	for (const fence of ["```", "~~~~"]) {
+		const query = fence + "oneline\nperiod: day\n" + fence;
+		for (const gap of ["", "\n\n"]) {
+			assert.equal(await captureOneLine("## One Line\n" + gap + query, "First entry."), "## One Line\n\nFirst entry.\n\n" + query);
+		}
+	}
+});
+
+test("One Line capture without a query still appends normally and ignores queries in another section", async () => {
+	const other = "## On this day\n\n```oneline\nperiod: day\n```\n";
+	assert.equal(await captureOneLine("## One Line\n\nExisting text.\n\n" + other, "New entry."), "## One Line\n\nExisting text.\nNew entry.\n\n" + other);
 });

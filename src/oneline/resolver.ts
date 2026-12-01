@@ -2,24 +2,24 @@ import { App, TFile } from "obsidian";
 import type { BlockConfig } from "./parser";
 import type { OneLineSettings } from "../settings";
 
-// Parse a YYYY-MM-DD string as local time (avoids UTC midnight → previous day in UTC+ zones)
+// Parse a YYYY-MM-DD string as local time.
 function parseLocalDate(s: string): Date | null {
 	const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
 	if (!m) return null;
 	const d = new Date(+m[1], +m[2] - 1, +m[3]);
-	return isNaN(d.getTime()) ? null : d;
+	return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
 }
 
 function parseDailyFilename(name: string): Date | null {
-	return parseLocalDate(name);
+	return /^\d{4}-\d{2}-\d{2}$/.test(name) ? parseLocalDate(name) : null;
 }
 
-function isoWeekOf(d: Date): string {
-	const thursday = new Date(d);
-	thursday.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);
-	const yearStart = new Date(thursday.getFullYear(), 0, 1);
+export function isoWeekOf(d: Date): string {
+	const thursday = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+	thursday.setUTCDate(thursday.getUTCDate() - ((thursday.getUTCDay() + 6) % 7) + 3);
+	const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
 	const week = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-	return `${thursday.getFullYear()}-W${String(week).padStart(2, "0")}`;
+	return thursday.getUTCFullYear() + "-W" + String(week).padStart(2, "0");
 }
 
 export function resolveAnchorDate(
@@ -29,8 +29,8 @@ export function resolveAnchorDate(
 ): Date | null {
 	// 1. Block config date
 	if (config.date) {
-		const d = config.date.toLowerCase() === "today" ? new Date() : new Date(config.date);
-		if (!isNaN(d.getTime())) return d;
+		const d = config.date.toLowerCase() === "today" ? new Date() : parseLocalDate(config.date);
+		if (d) return d;
 	}
 
 	// 2. Frontmatter `date`
@@ -47,6 +47,8 @@ export function resolveAnchorDate(
 	const stem = contextPath.split("/").pop()?.replace(/\.md$/, "") ?? "";
 	const daily = parseDailyFilename(stem);
 	if (daily) return daily;
+	if (/^\d{4}-\d{2}$/.test(stem)) return parseLocalDate(stem + "-01");
+	if (/^\d{4}$/.test(stem)) return parseLocalDate(stem + "-01-01");
 
 	const wm = stem.match(/^(\d{4})-W(\d{2})$/);
 	if (wm) {
@@ -102,6 +104,25 @@ export function resolveWeekFiles(
 			if (!f.path.startsWith(folder + "/")) return false;
 			const d = parseDailyFilename(f.name.replace(/\.md$/, ""));
 			return d !== null && isoWeekOf(d) === targetWeek;
+		})
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function resolveReviewFiles(
+	app: App,
+	settings: OneLineSettings,
+	contextPath: string,
+	config: BlockConfig
+): TFile[] {
+	const anchor = resolveAnchorDate(app, contextPath, config);
+	if (!anchor) return [];
+	const folder = settings.dailyNotesFolder.replace(/\/$/, "");
+	return app.vault.getMarkdownFiles()
+		.filter(file => {
+			if (folder && !file.path.startsWith(folder + "/")) return false;
+			const date = parseDailyFilename(file.name.replace(/\.md$/, ""));
+			return date !== null && date.getFullYear() === anchor.getFullYear()
+				&& (config.period === "year" || date.getMonth() === anchor.getMonth());
 		})
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
