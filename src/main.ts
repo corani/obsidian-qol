@@ -94,7 +94,7 @@ export default class QolPlugin extends Plugin {
 					               : isTodo(storedChar) ? this.settings.capture.todoSection
 					               :                      this.settings.capture.notesSection;
 					const line = oneLine ? text : `- [${storedChar}] ${text}`;
-					await appendToSection(this.app, file, section, line, oneLine);
+					await appendToSection(this.app, file, section, line, oneLine, this.settings.capture.todoSection);
 				}).open();
 			},
 		});

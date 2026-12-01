@@ -172,6 +172,10 @@ press **Ctrl/Cmd+Enter**. Plain Enter inserts a new line or accepts an autocompl
 suggestion. The draft stays in memory until submitted; Cancel does not create or
 change a note.
 
+One Line captures also check off an existing unchecked "One Line Journal" task in
+the destination note's Todo section (or the configured Todo section). Tags on the
+task are preserved. The entry and checkbox are saved together.
+
 ### Stickers
 
 Shows a note's `sticker` frontmatter on internal links, beside its inline title, and in
