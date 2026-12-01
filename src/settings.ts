@@ -12,6 +12,7 @@ export interface OneLineSettings {
 	defaultLimit: number;
 	dailyNotesFolder: string;
 	weeklyNotesFolder: string;
+	monthlyNotesFolder: string;
 }
 
 export const DEFAULT_ONELINE_SETTINGS: OneLineSettings = {
@@ -22,6 +23,7 @@ export const DEFAULT_ONELINE_SETTINGS: OneLineSettings = {
 	defaultLimit: 5,
 	dailyNotesFolder: "Journal/Daily",
 	weeklyNotesFolder: "Journal/Weekly",
+	monthlyNotesFolder: "Journal/Monthly",
 };
 
 // ── Birthdays ─────────────────────────────────────────────────────────────────
@@ -277,6 +279,13 @@ export class QolSettingTab extends PluginSettingTab {
 			.setDesc("Vault-relative folder containing weekly notes.")
 			.addText(t => t.setPlaceholder(DEFAULT_ONELINE_SETTINGS.weeklyNotesFolder).setValue(s.weeklyNotesFolder).onChange(async v => {
 				s.weeklyNotesFolder = v || DEFAULT_ONELINE_SETTINGS.weeklyNotesFolder; await save();
+			}));
+
+		new Setting(card)
+			.setName("Monthly notes folder")
+			.setDesc("Vault-relative folder containing YYYY-MM.md review notes.")
+			.addText(t => t.setPlaceholder(DEFAULT_ONELINE_SETTINGS.monthlyNotesFolder).setValue(s.monthlyNotesFolder).onChange(async v => {
+				s.monthlyNotesFolder = v || DEFAULT_ONELINE_SETTINGS.monthlyNotesFolder; await save();
 			}));
 	}
 

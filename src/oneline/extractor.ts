@@ -1,35 +1,31 @@
 export function extractSection(content: string, sectionHeading: string): string[] {
 	const target = sectionHeading.toLowerCase();
-	const headingRe = /^#+\s+(.+)$/;
-	const lines = content.split("\n").map(l => l.replace(/\r$/, ""));
 	const result: string[] = [];
 	let inside = false;
-	let inOneline = false;
+	let fence: { marker: string; length: number; query: boolean } | undefined;
 
-	for (const line of lines) {
-		if (inside) {
-			if (line.trimStart().startsWith("```oneline")) {
-				inOneline = true;
-				continue;
-			}
-			if (inOneline) {
-				if (line.trimStart().startsWith("```")) inOneline = false;
-				continue;
-			}
+	for (const line of content.split("\n").map(line => line.replace(/\r$/, ""))) {
+		const marker = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+		if (fence) {
+			if (inside && !fence.query) result.push(line);
+			if (marker && marker[1][0] === fence.marker && marker[1].length >= fence.length && !marker[2].trim()) fence = undefined;
+			continue;
 		}
-
-		const m = line.match(headingRe);
-		if (m) {
+		if (marker) {
+			fence = { marker: marker[1][0], length: marker[1].length, query: marker[2].trim().split(/\s+/)[0] === "oneline" };
+			if (inside && !fence.query) result.push(line);
+			continue;
+		}
+		const heading = line.match(/^#+\s+(.+)$/);
+		if (heading) {
 			if (inside) break;
-			if (m[1].trim().toLowerCase() === target) inside = true;
+			inside = heading[1].trim().toLowerCase() === target;
 			continue;
 		}
 		if (inside) result.push(line);
 	}
 
-	// Strip leading and trailing blank lines
-	while (result.length && result[0].trim() === "") result.shift();
-	while (result.length && result[result.length - 1].trim() === "") result.pop();
-
+	while (result.length && !result[0].trim()) result.shift();
+	while (result.length && !result[result.length - 1].trim()) result.pop();
 	return result;
 }
