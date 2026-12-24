@@ -284,6 +284,78 @@ without interrupting a running timer.
 
 ## Settings
 
+### Crosspoint Sync
+
+Requires Obsidian 1.11.4 or newer. Configure the server URL, username, and an
+Obsidian password secret in **Settings → Quality of Life → Crosspoint Sync**.
+Only the secret's reference is saved in plugin settings. **Test connection**
+validates the credentials without changing notes.
+
+| Setting | Default |
+| --- | --- |
+| Sync URL | `https://sync.crosspointreader.com` |
+| Books folder | `Books` |
+| Book template | `templates/Crosspoint-Book.md` |
+| Series template | `templates/Crosspoint-Series.md` |
+
+Reference templates live in `tests/fixtures/crosspoint/`. Copy them into your
+vault's `templates/` folder, or select your own templates. Existing templates are never overwritten.
+Placeholders in frontmatter must be unquoted: values are JSON-encoded, which is
+valid YAML and preserves lists, numbers and strings. Body placeholders render as
+plain text. Unknown placeholders stop that book's sync before writing it.
+
+Template values: `date`, `created`, `updated`, `title`, `authors`, `genres`,
+`state`, `sticker`, `isbn`, `publishDate` (empty), `cover`, `totalPage`,
+`aliases`, `series`, `seriesIndex`, `totalMinutes`, `readDate`,
+`personalRating`, `crosspointId`, `crosspointCursor`, `description`,
+`authorLinks`, and `seriesLink`. The latter includes the series link, optional
+index, and trailing separator, or is empty for books without a series.
+
+- **Crosspoint: Sync library** reads `crosspoint-sync-cursor` from the folder note
+  (`Books/Books.md` by default). It refreshes metadata and imports new clippings
+  for books returned by the progress feed. Metadata-only and clipping-only changes
+  without a progress update are intentionally not discovered.
+- **Crosspoint: Sync current book** uses the active book's `crosspoint-sync-id`,
+  refreshes metadata, and rescans clippings from zero. It does not change the global
+  cursor or add a daily-note summary.
+
+Before the first library sync, add `crosspoint-sync-id` manually to existing book
+notes. There is no title/author matching. A book without a matching ID creates a
+new note. Notes and series live directly in the configured folder. Duplicate IDs
+are errors. New filenames omit subtitles and use only ASCII letters, digits,
+spaces, hyphens, parentheses and underscores; collisions receive an ID suffix.
+The full title and title without subtitle are added to aliases; existing aliases
+are preserved. Existing filenames stay unchanged.
+
+Authors must use semicolons between names. Commas, newlines and empty names cause
+that book to fail with a corrective notice. Other books still sync, but the global
+cursor remains unchanged until all affected books succeed.
+
+Each book stores its own clipping cursor in `crosspoint-sync-cursor`. New clippings
+are inserted before `%% highlight_insert_point %%` in nested note/quote callouts,
+with their ID in `%% highlight_id: ... %%`. Existing IDs, remote edits and deletion
+tombstones are skipped; local annotations are preserved. Cursors are saved with
+the book after processing all clipping pages. Retrying a partial sync is safe.
+
+Sync refreshes authors, genres, cover, page count, series/index, state and sticker
+when supplied; missing metadata preserves local values. Existing descriptions,
+publication dates and note content are retained. `readDate`, `totalMinutes` and
+`personalRating` update on first sync of a finished book, a transition back to
+finished, or a newly reported finish date. Dates are appended without duplicates.
+Later refreshes preserve manual corrections. First sync is identified by a missing
+book cursor, so a saved cursor of zero still counts as initialized.
+
+Missing series notes are created from their template. Existing series gain new
+authors and corresponding links while retaining their description, state and
+other edits. Note creation sets `date`, `created` and `updated`; updates preserve
+creation fields and stamp `updated` using the existing timestamp setting.
+
+Progress appears in the desktop status bar, or one updating notice on mobile.
+Only one sync runs at a time. A global sync with content changes appends a concise
+linked summary to today's daily note in the configured Notes section. One changed
+book uses one line; multiple books use nested info items. Cursor-only changes add
+no journal entry. Missing daily notes use the core Daily Notes folder/template.
+
 All features are configured from a single settings pane (Settings → Quality of Life),
 with a section per feature.
 

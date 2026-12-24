@@ -26,18 +26,19 @@ function parseDateStr(dateStr: string): Date {
 
 // Wait for Templater to finish processing a new file (max 5s timeout).
 function waitForTemplater(app: App): Promise<void> {
+	if (!(app as any).plugins?.plugins?.["templater-obsidian"]) return Promise.resolve();
 	return new Promise(resolve => {
-		const timer = setTimeout(resolve, 5000);
-		const handler = () => { clearTimeout(timer); resolve(); };
+		const handler = () => {
+			clearTimeout(timer);
+			(app.workspace as any).off("templater:all-templates-executed", handler);
+			resolve();
+		};
+		const timer = setTimeout(handler, 5000);
 		(app.workspace as any).on("templater:all-templates-executed", handler);
-		// one-shot: remove listener after first fire
-		const orig = handler;
-		(app.workspace as any).once?.("templater:all-templates-executed", orig);
-		setTimeout(() => (app.workspace as any).off?.("templater:all-templates-executed", orig), 5100);
 	});
 }
 
-export async function getOrCreateDailyNote(app: App, dateStr: string): Promise<TFile | null> {
+export async function getOrCreateDailyNote(app: App, dateStr: string, confirm = true): Promise<TFile | null> {
 	const { folder, format, template } = getDailyNoteSettings(app);
 	const date = parseDateStr(dateStr);
 	const filename = formatDate(date, format);
@@ -45,6 +46,23 @@ export async function getOrCreateDailyNote(app: App, dateStr: string): Promise<T
 
 	const existing = app.vault.getFileByPath(path);
 	if (existing) return existing;
+	if (!confirm) {
+		let initialContent = "";
+		if (template) {
+			const templateFile = app.vault.getFileByPath(template.endsWith(".md") ? template : template + ".md");
+			if (!templateFile) throw new Error("Missing daily-note template: " + template);
+			initialContent = await app.vault.read(templateFile);
+		}
+		let parent = "";
+		for (const part of path.split("/").slice(0, -1)) {
+			parent += (parent ? "/" : "") + part;
+			if (parent && !app.vault.getAbstractFileByPath(parent)) await app.vault.createFolder(parent);
+		}
+		const templaterDone = waitForTemplater(app);
+		const file = await app.vault.create(path, initialContent);
+		await templaterDone;
+		return file;
+	}
 
 	return new Promise(resolve => {
 		new ConfirmModal(

@@ -2,7 +2,7 @@
   "id": "obsidian-qol",
   "name": "Quality of Life",
   "version": "0.1.14",
-  "minAppVersion": "1.4.0",
+  "minAppVersion": "1.11.4",
   "description": "One Line journal entries, birthdays, created/modified notes, and backlinks/outlinks in a single plugin.",
   "author": "Daniel Bos",
   "isDesktopOnly": false
