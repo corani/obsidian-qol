@@ -1,6 +1,7 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import type QolPlugin from "./main";
 import { DEFAULT_TIMER_PRESETS, parsePresets } from "./timer/model";
+import { DEFAULT_CROSSPOINT_SETTINGS, CrosspointSettings } from "./crosspoint/types";
 
 // ── One Line ──────────────────────────────────────────────────────────────────
 
@@ -151,6 +152,7 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
 };
 
 export interface QolSettings {
+	crosspoint: CrosspointSettings;
 	oneline: OneLineSettings;
 	birthdays: BirthdaysSettings;
 	modified: ModifiedSettings;
@@ -164,6 +166,7 @@ export interface QolSettings {
 }
 
 export const DEFAULT_SETTINGS: QolSettings = {
+	crosspoint: DEFAULT_CROSSPOINT_SETTINGS,
 	oneline: DEFAULT_ONELINE_SETTINGS,
 	birthdays: DEFAULT_BIRTHDAYS_SETTINGS,
 	modified: DEFAULT_MODIFIED_SETTINGS,
@@ -197,6 +200,39 @@ export class QolSettingTab extends PluginSettingTab {
 		this.addStickersSection(containerEl);
 		this.addNavigatorSection(containerEl);
 		this.addTimerSection(containerEl);
+		this.addCrosspointSection(containerEl);
+	}
+
+	private addCrosspointSection(containerEl: HTMLElement) {
+		this.heading(containerEl, "Crosspoint Sync");
+		const card = this.card(containerEl);
+		const settings = this.plugin.settings.crosspoint;
+		for (const [key, name, description] of [
+			["url", "Sync URL", "Crosspoint server address, including any base path."],
+			["username", "Username", "Your Crosspoint account username."],
+			["folder", "Books folder", "Books and series are stored here. The folder note stores the global sync cursor."],
+			["bookTemplate", "Book template", "Template for new book notes. Existing notes keep their content."],
+			["seriesTemplate", "Series template", "Template for new series notes."],
+		] as const) {
+			new Setting(card).setName(name).setDesc(description).addText(text => text
+				.setPlaceholder(DEFAULT_CROSSPOINT_SETTINGS[key]).setValue(settings[key])
+				.onChange(async value => {
+					settings[key] = value.trim() || DEFAULT_CROSSPOINT_SETTINGS[key];
+					await this.plugin.saveSettings();
+				}));
+		}
+		const password = new Setting(card).setName("Password secret")
+			.setDesc("Select or create an Obsidian secret containing your Crosspoint password.");
+		new SecretComponent(this.app, password.controlEl).setValue(settings.secret).onChange(async value => {
+			settings.secret = value ?? "";
+			await this.plugin.saveSettings();
+		});
+		new Setting(card).setName("Test connection").setDesc("Validate credentials without updating any notes.")
+			.addButton(button => button.setButtonText("Test").onClick(async () => {
+				button.setDisabled(true);
+				try { await this.plugin.crosspoint.testConnection(); }
+				finally { button.setDisabled(false); }
+			}));
 	}
 
 	private heading(containerEl: HTMLElement, text: string) {

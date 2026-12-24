@@ -14,15 +14,28 @@ import { NAVIGATOR_TYPE, NavigatorView } from "./navigator/view";
 import { TIMER_TYPE, TimerView } from "./timer/view";
 import { TimerController } from "./timer/controller";
 import { normalizePresets } from "./timer/model";
+import { CrosspointSync } from "./crosspoint/sync";
 
 export default class QolPlugin extends Plugin {
 	settings: QolSettings = DEFAULT_SETTINGS;
 	stickers!: StickerManager;
 	timer!: TimerController;
+	crosspoint!: CrosspointSync;
 	private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async onload() {
 		await this.loadSettings();
+		this.crosspoint = new CrosspointSync(this);
+		this.addCommand({ id: "crosspoint-sync-library", name: "Crosspoint: Sync library", callback: () => this.crosspoint.sync() });
+		this.addCommand({
+			id: "crosspoint-sync-book", name: "Crosspoint: Sync current book",
+			checkCallback: checking => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file || this.app.metadataCache.getFileCache(file)?.frontmatter?.type !== "book") return false;
+				if (!checking) void this.crosspoint.sync(file);
+				return true;
+			},
+		});
 		const presets = this.settings.timer.presets;
 		this.timer = this.addChild(new TimerController(
 			(presets.includes(25) ? 25 : presets[0]) * 60, () => this.settings.timer.sound));
@@ -101,6 +114,7 @@ export default class QolPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.crosspoint.dispose();
 		this.closeNavigator();
 		if (this.debounceTimer) clearTimeout(this.debounceTimer);
 		this.app.workspace.iterateAllLeaves(leaf => {
@@ -156,6 +170,7 @@ export default class QolPlugin extends Plugin {
 	async loadSettings() {
 		const saved = await this.loadData();
 		this.settings = {
+			crosspoint: Object.assign({}, DEFAULT_SETTINGS.crosspoint, saved?.crosspoint),
 			oneline:    Object.assign({}, DEFAULT_SETTINGS.oneline,    saved?.oneline),
 			birthdays:  Object.assign({}, DEFAULT_SETTINGS.birthdays,  saved?.birthdays),
 			modified:   Object.assign({}, DEFAULT_SETTINGS.modified,   saved?.modified),
