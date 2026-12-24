@@ -291,11 +291,12 @@ export class CrosspointSync {
 			const section = this.plugin.settings.capture.notesSection;
 			const lines = content.split("\n");
 			const start = lines.findIndex(line => line.trim().toLocaleLowerCase() === ("## " + section).toLocaleLowerCase());
-			if (start < 0) return content.trimEnd() + "\n\n## " + section + "\n\n" + text + "\n";
+			if (start < 0) return (content.trimEnd() ? content.trimEnd() + "\n\n" : "") + "## " + section + "\n\n" + text + "\n";
 			let end = start + 1;
 			while (end < lines.length && !/^#{1,2}\s/.test(lines[end])) end++;
+			const sectionEnd = end;
 			while (end > start + 1 && !lines[end - 1].trim()) end--;
-			lines.splice(end, 0, "", ...text.split("\n"), "");
+			lines.splice(end, sectionEnd - end, ...(end === start + 1 ? [""] : []), ...text.split("\n"), "");
 			return lines.join("\n");
 		});
 	}

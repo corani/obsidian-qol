@@ -171,5 +171,5 @@ export function summary(results: SyncResult[]): string {
 	const item = (result: SyncResult) => wikiLink(result.path, result.title) + " (" + result.changes.join(", ") + ")";
 	if (changed.length === 0) return "";
 	if (changed.length === 1) return "- [i] Crosspoint sync: " + item(changed[0]);
-	return "- [i] Crosspoint sync:\n" + changed.map(result => "  - [i] " + item(result)).join("\n");
+	return "- [i] Crosspoint sync:\n" + changed.map(result => "\t- [i] " + item(result)).join("\n");
 }

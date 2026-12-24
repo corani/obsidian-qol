@@ -232,6 +232,7 @@ test("global sync touches only progress books, records summary and advances curs
 	assert.ok(book.body.includes("highlight_id: ko-clip"));
 	assert.ok(!f.contents.has("Books/Two.md"));
 	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint sync: [[Books/One|One: Subtitle]] (new book, +1 clipping)"));
+	assert.equal(f.contents.get(f.dailyPath), "## Notes\n\n- [i] Existing note\n- [i] Crosspoint sync: [[Books/One|One: Subtitle]] (new book, +1 clipping)\n\n## Journal\nKeep this.\n");
 	assert.equal(readNote(f.contents.get("Books/Books.md")).properties[CURSOR], 50);
 	assert.equal(f.writes.at(-1), "Books/Books.md");
 });
@@ -273,7 +274,7 @@ test("series authors merge without removing existing content and summaries group
 	assert.ok(series.body.includes("Keep this description."));
 	assert.ok(series.body.includes("[[Original Author]], [[New Author]]"));
 	assert.ok(readNote(f.contents.get("Books/One.md")).body.includes("[[Books/Series|Series]] 2 | [[New Author]]"));
-	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint sync:\n  - [i] [[Books/One|One]]"));
+	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint sync:\n\t- [i] [[Books/One|One]]"));
 });
 
 test("a book and series with the same title get separate files", async () => {
@@ -369,4 +370,29 @@ test("overlapping commands do not duplicate a running sync", async () => {
 	release();
 	await running;
 	assert.equal(f.writes.filter(path => path === "Books/one.md").length, 1);
+});
+
+test("daily summaries use tab-indented children without padding adjacent list entries", async () => {
+	const f = fixture([reading("one", "One"), reading("two", "Two")]);
+	f.contents.set(f.dailyPath, "## Notes\n\n- [i] Earlier\n\t- [i] Nested\n\n\n## Journal\nKeep this.\n");
+	await f.sync.sync();
+	assert.equal(f.contents.get(f.dailyPath), [
+		"## Notes", "", "- [i] Earlier", "\t- [i] Nested", "- [i] Crosspoint sync:",
+		"\t- [i] [[Books/One|One]] (new book)", "\t- [i] [[Books/Two|Two]] (new book)",
+		"", "## Journal", "Keep this.", "",
+	].join("\n"));
+});
+
+test("empty and missing Notes sections get one separating blank line and no leading padding", async () => {
+	const entry = "- [i] Crosspoint sync: [[Books/One|One]] (new book)";
+	for (const [input, expected] of [
+		["", "## Notes\n\n" + entry + "\n"],
+		["## Notes\n\n\n", "## Notes\n\n" + entry + "\n"],
+		["## Notes\n\n\n## Journal\nKeep this.\n", "## Notes\n\n" + entry + "\n\n## Journal\nKeep this.\n"],
+	]) {
+		const f = fixture([reading("one", "One")]);
+		f.contents.set(f.dailyPath, input);
+		await f.sync.sync();
+		assert.equal(f.contents.get(f.dailyPath), expected);
+	}
 });
