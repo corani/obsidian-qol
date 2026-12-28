@@ -2,6 +2,8 @@ import { Notice, Platform, TFile } from "obsidian";
 import type QolPlugin from "../main";
 import { getOrCreateDailyNote } from "../capture/inserter";
 import { CrosspointClient } from "./client";
+import { BookCollisionModal } from "./collision-modal";
+import type { CollisionChoice } from "./collision-modal";
 import { BOOK_ID, CURSOR, appendClippings, authorLinks, bookProperties, filename, mergeDailySummary, mergeNames,
 	parseAuthors, readCursor, readNote, refreshBookBody, renderTemplate, stringList, summary,
 	timestamp, wikiLink, writeNote } from "./model";
@@ -13,11 +15,13 @@ export class CrosspointSync {
 	private disposed = false;
 	private status: HTMLElement | null = null;
 	private notice: Notice | null = null;
+	private collision: BookCollisionModal | null = null;
 
 	constructor(private plugin: QolPlugin) {}
 
 	dispose(): void {
 		this.disposed = true;
+		this.collision?.close();
 		this.status?.remove();
 		this.notice?.hide();
 	}
@@ -52,6 +56,7 @@ export class CrosspointSync {
 		this.running = true;
 		const results: SyncResult[] = [];
 		const failures: string[] = [];
+		const skipped: string[] = [];
 		try {
 			const settings = { ...this.plugin.settings.crosspoint };
 			settings.folder = folderPath(settings.folder);
@@ -86,7 +91,8 @@ export class CrosspointSync {
 					if (candidates.length > 1) throw new Error("Multiple notes have this Crosspoint ID.");
 					if (activeFile && candidates[0]?.file.path !== activeFile.path) throw new Error("The active note's Crosspoint ID is ambiguous.");
 					const result = await this.syncBook(settings, client, book, candidates[0]?.file, notes, !!activeFile);
-					results.push(result);
+					if (result) results.push(result);
+					else skipped.push(book.title || id);
 				} catch (error) {
 					failures.push((book?.title || id) + ": " + (error instanceof Error ? error.message : "Sync failed."));
 				}
@@ -98,7 +104,7 @@ export class CrosspointSync {
 					this.progress("Crosspoint: writing daily-note summary");
 					await this.dailySummary(text);
 				}
-				if (!failures.length && index) {
+				if (!failures.length && !skipped.length && index) {
 					await this.plugin.app.vault.process(index, content => {
 						this.checkActive();
 						const note = readNote(content);
@@ -119,8 +125,9 @@ export class CrosspointSync {
 		if (this.disposed) return;
 		const count = results.filter(result => result.changes.length).length;
 		const clippings = results.reduce((total, result) => total + result.clippings, 0);
-		const message = count ? "Crosspoint: " + count + " book" + (count === 1 ? "" : "s") + " updated, " + clippings + " new clipping" + (clippings === 1 ? "" : "s") + "." : failures.length ? "Crosspoint: no books updated." : "Crosspoint: already up to date.";
-		new Notice(failures.length ? message + "\n" + failures.join("\n") + (!activeFile ? "\nGlobal cursor retained; retry after fixing these errors." : "") : message, failures.length ? 0 : 5000);
+		const message = count ? "Crosspoint: " + count + " book" + (count === 1 ? "" : "s") + " updated, " + clippings + " new clipping" + (clippings === 1 ? "" : "s") + "." : failures.length || skipped.length ? "Crosspoint: no books updated." : "Crosspoint: already up to date.";
+		const skippedMessage = skipped.length ? "\nSkipped: " + skipped.join(", ") + ". Global cursor retained; these books will be offered again next sync." : "";
+		new Notice((failures.length ? message + "\n" + failures.join("\n") + (!activeFile ? "\nGlobal cursor retained; retry after fixing these errors." : "") : message) + skippedMessage, failures.length ? 0 : 5000);
 	}
 
 	private async notes(folder: string): Promise<Note[]> {
@@ -131,17 +138,49 @@ export class CrosspointSync {
 		return notes;
 	}
 
-	private async syncBook(settings: CrosspointSettings, client: CrosspointClient, book: Book, file: TFile | undefined, notes: Note[], deep: boolean): Promise<SyncResult> {
+	private async syncBook(settings: CrosspointSettings, client: CrosspointClient, book: Book, file: TFile | undefined, notes: Note[], deep: boolean): Promise<SyncResult | null> {
 		parseAuthors(book.author);
-		const old = file ? readNote(await this.plugin.app.vault.read(file)) : { properties: {}, body: "" };
+		let merging = false;
+		let mergeContent: string | undefined;
+		if (!file) {
+			const collision = this.plugin.app.vault.getFileByPath(settings.folder + "/" + filename(book.title || book.document, book.document) + ".md");
+			if (collision) {
+				const content = await this.plugin.app.vault.read(collision);
+				const existing = readNote(content).properties;
+				const blocked = existing[BOOK_ID] != null && existing[BOOK_ID] !== "" ? "Merge is unavailable because this note already has a Crosspoint ID."
+					: existing.type !== "book" ? "Merge is only available for book notes." : "";
+				this.checkActive();
+				const choice = await new Promise<CollisionChoice>(resolve => {
+					let cover = book.cover_url || "";
+					try { cover = new URL(cover, settings.url.replace(/\/?$/, "/")).href; } catch { cover = ""; }
+					this.collision = new BookCollisionModal(this.plugin.app,
+						{ title: String(existing.title || collision.basename), author: stringList(existing.author).join("; "), cover: typeof existing.cover === "string" ? existing.cover : undefined },
+						{ title: book.title || book.document, author: parseAuthors(book.author).join("; "), cover: book.cover_url ? cover : undefined },
+						collision.path, blocked, resolve);
+					this.collision.open();
+				});
+				this.collision = null;
+				this.checkActive();
+				if (!choice) return null;
+				if (choice === "merge") {
+					if (blocked) throw new Error(blocked);
+					if (this.plugin.app.vault.getFileByPath(collision.path) !== collision || await this.plugin.app.vault.read(collision) !== content) throw new Error("The existing note changed while the dialog was open; retry.");
+					file = collision;
+					merging = true;
+					mergeContent = content;
+				}
+			}
+		}
+		const old = file ? readNote(mergeContent ?? await this.plugin.app.vault.read(file)) : { properties: {}, body: "" };
 		const initialCursor = readCursor(old.properties);
+		const previous = merging ? { ...old.properties, [CURSOR]: undefined } : old.properties;
 		const [clippings, completion, description] = await Promise.all([
-			client.clippings(book.document, deep ? 0 : initialCursor),
+			client.clippings(book.document, deep || merging ? 0 : initialCursor),
 			book.status === "finished" ? client.completion(book.document) : Promise.resolve({}),
 			!file ? client.description(book.document) : Promise.resolve(""),
 		]);
-		if (clippings.cursor < initialCursor) throw new Error("The clipping cursor belongs to a newer or different server; reset it before syncing.");
-		const properties = bookProperties(old.properties, book, completion);
+		if (!merging && clippings.cursor < initialCursor) throw new Error("The clipping cursor belongs to a newer or different server; reset it before syncing.");
+		const properties = bookProperties(previous, book, completion);
 		const title = String(properties.title || book.document);
 		let path = file?.path;
 		if (!path) path = this.availablePath(settings.folder, title, book.document);
@@ -155,16 +194,17 @@ export class CrosspointSync {
 		const update = (content: string, isNew: boolean): string => {
 			this.checkActive();
 			const current = readNote(content);
-			if (!isNew && (current.properties[BOOK_ID] !== old.properties[BOOK_ID] || readCursor(current.properties) !== initialCursor)) {
+			if (!isNew && (current.properties[BOOK_ID] !== old.properties[BOOK_ID] || readCursor(current.properties) !== initialCursor || merging && current.properties.type !== "book")) {
 				throw new Error("The book's ID or cursor changed during sync; retry.");
 			}
-			const next = isNew ? { ...current.properties, ...properties } : bookProperties(current.properties, book, completion);
+			const next = isNew ? { ...current.properties, ...properties } : bookProperties(merging ? { ...current.properties, [CURSOR]: undefined } : current.properties, book, completion);
 			const refreshed = refreshBookBody(current.body, next, series.link);
 			const imported = appendClippings(refreshed, clippings.items);
 			const changedKeys = Object.keys(next).filter(key => key !== CURSOR && key !== BOOK_ID && JSON.stringify(next[key]) !== JSON.stringify(current.properties[key]));
 			result.changes = [];
 			if (isNew) result.changes.push("new book");
 			else {
+				if (merging) result.changes.push("linked to Crosspoint");
 				if (next.state !== current.properties.state) result.changes.push("marked " + next.state);
 				if (changedKeys.some(key => !["state", "sticker"].includes(key)) || refreshed !== current.body) result.changes.push("metadata updated");
 			}

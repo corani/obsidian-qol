@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
 	stdin: {
-		contents: 'export * from "./src/crosspoint/model"; export * from "./src/crosspoint/client"; export * from "./src/crosspoint/sync"; export * from "./src/crosspoint/types"; export { notices, setHandler } from "obsidian";',
+		contents: 'export * from "./src/crosspoint/model"; export * from "./src/crosspoint/client"; export * from "./src/crosspoint/sync"; export * from "./src/crosspoint/types"; export { notices, setHandler, setModalHandler } from "obsidian";',
 		resolveDir: process.cwd(), loader: "ts",
 	},
 	bundle: true, write: false, format: "esm", platform: "node",
@@ -27,7 +27,23 @@ const { outputFiles } = await build({
 			export const stringifyYaml = value => JSON.stringify(value);
 			export const notices = [];
 			export class Notice { constructor(message) { notices.push(message); } hide() {} setMessage(message) { notices.push(message); } }
-			export class Modal {}
+			let modalHandler;
+			export const setModalHandler = handler => { modalHandler = handler; };
+			class Element {
+				constructor(tag, options = {}) { this.tag = tag; Object.assign(this, options); this.children = []; this.events = {}; }
+				createEl(tag, options) { const child = new Element(tag, options); this.children.push(child); return child; }
+				createDiv(options) { return this.createEl("div", options); }
+				addEventListener(name, callback) { this.events[name] = callback; }
+				addClass() {}
+				setText(text) { this.text = text; }
+				empty() { this.children = []; }
+				remove() { this.removed = true; }
+			}
+			export class Modal {
+				constructor() { this.contentEl = new Element(); this.titleEl = new Element(); this.modalEl = new Element(); }
+				open() { this.onOpen(); modalHandler(this); }
+				close() { this.onClose(); }
+			}
 			export class Component {}
 			export class MarkdownView {}
 			export class TFile {}
@@ -41,7 +57,7 @@ const { outputFiles } = await build({
 });
 const api = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
 const { readNote, writeNote, parseAuthors, renderTemplate, bookProperties, filename, appendClippings, mergeDailySummary,
-	CURSOR, BOOK_ID, INSERT_POINT, timestamp, CrosspointClient, CrosspointSync, DEFAULT_CROSSPOINT_SETTINGS, setHandler, notices } = api;
+	CURSOR, BOOK_ID, INSERT_POINT, timestamp, CrosspointClient, CrosspointSync, DEFAULT_CROSSPOINT_SETTINGS, setHandler, setModalHandler, notices } = api;
 const bookTemplate = await readFile("tests/fixtures/crosspoint/Crosspoint-Book.md", "utf8");
 const seriesTemplate = await readFile("tests/fixtures/crosspoint/Crosspoint-Series.md", "utf8");
 
@@ -164,13 +180,14 @@ test("client rejects unsupported/nonadvancing cursors and never exposes transpor
 
 function fixture(books, options = {}) {
 	notices.length = 0;
+	setModalHandler(() => { throw new Error("Unexpected collision dialog"); });
 	const files = new Map();
 	const contents = new Map();
 	const folders = new Set(["Books", "templates", "Journal", "Journal/Daily"]);
 	const requests = [];
 	const writes = [];
 	function add(path, content) {
-		const file = { path, parent: { path: path.slice(0, path.lastIndexOf("/")) }, stat: { ctime: new Date(2026, 0, 1).getTime() } };
+		const file = { path, basename: path.split("/").pop().slice(0, -3), parent: { path: path.slice(0, path.lastIndexOf("/")) }, stat: { ctime: new Date(2026, 0, 1).getTime() } };
 		files.set(path, file); contents.set(path, content); return file;
 	}
 	add("templates/Crosspoint-Book.md", bookTemplate);
@@ -219,6 +236,113 @@ function fixture(books, options = {}) {
 }
 
 const reading = (id, title = id) => ({ document: id, title, author: "Author", status: "reading", percentage: 0.3, page_count: 123 });
+
+function elements(element) { return [element, ...element.children.flatMap(elements)]; }
+function choose(modal, text) {
+	const button = elements(modal.contentEl).find(item => item.tag === "button" && item.text === text);
+	assert.ok(button);
+	assert.ok(!button.disabled);
+	button.events.click();
+}
+
+test("collision merge previews both books, preserves local content and imports from zero", async () => {
+	const f = fixture([{ ...reading("new-id", "One: Subtitle"), cover_url: "/cover.jpg", status: "finished" }], {
+		clippings: { "new-id": [{ id: "existing", revision: 19, text: "Remote edit" }, { id: "new", revision: 20, text: "New clipping" }] },
+	});
+	const file = f.add("Books/One.md", writeNote({ type: "book", title: "Local title", author: ["Local Author"], cover: "https://example.com/local.jpg", [CURSOR]: 99, state: "read", totalMinutes: 500, readDate: ["2026-12-15"] }, "Local description\n%% highlight_id: existing %%\nEdited clipping\n" + INSERT_POINT));
+	let prompts = 0;
+	setModalHandler(modal => {
+		prompts++;
+		const nodes = elements(modal.contentEl);
+		for (const text of ["Obsidian", "Crosspoint", "Local title", "One: Subtitle", "Local Author", "Author"]) assert.ok(nodes.some(node => node.text === text));
+		assert.deepEqual(nodes.filter(node => node.tag === "img").map(node => node.src), ["https://example.com/local.jpg", "https://sync.crosspointreader.com/cover.jpg"]);
+		choose(modal, "Merge");
+	});
+	await f.sync.sync();
+	const saved = readNote(f.contents.get(file.path));
+	assert.equal(saved.properties[BOOK_ID], "new-id");
+	assert.equal(saved.properties[CURSOR], 20);
+	assert.equal(saved.properties.totalMinutes, 1);
+	assert.ok(saved.body.includes("Local description"));
+	assert.ok(saved.body.includes("Edited clipping"));
+	assert.ok(saved.body.includes("New clipping"));
+	assert.ok(!saved.body.includes("Remote edit"));
+	assert.equal(f.requests.find(url => url.pathname.includes("clippings")).searchParams.get("cursor"), "0");
+	assert.ok(!f.contents.has("Books/One (new-id).md"));
+	assert.equal(readNote(f.contents.get("Books/Books.md")).properties[CURSOR], 50);
+	assert.match(f.contents.get(f.dailyPath), /linked to Crosspoint/);
+	await f.sync.sync();
+	assert.equal(prompts, 1);
+});
+
+test("create new preserves the collision and uses a unique suffixed filename", async () => {
+	const f = fixture([reading("abcdef1234", "One")]);
+	const original = writeNote({ type: "book", title: "Original" }, INSERT_POINT);
+	f.add("Books/One.md", original);
+	f.add("Books/One (abcdef12).md", original);
+	setModalHandler(modal => choose(modal, "Create new"));
+	await f.sync.sync();
+	assert.equal(f.contents.get("Books/One.md"), original);
+	assert.equal(f.contents.get("Books/One (abcdef12).md"), original);
+	assert.equal(readNote(f.contents.get("Books/One (abcdef12 2).md")).properties[BOOK_ID], "abcdef1234");
+});
+
+test("merge is disabled for linked books and non-book notes", async () => {
+	for (const properties of [{ type: "book", [BOOK_ID]: "other" }, { type: "series" }, {}]) {
+		const f = fixture([reading("incoming", "One")]);
+		const original = writeNote(properties, "Keep this");
+		f.add("Books/One.md", original);
+		setModalHandler(modal => {
+			assert.equal(elements(modal.contentEl).find(item => item.text === "Merge").disabled, true);
+			choose(modal, "Create new");
+		});
+		await f.sync.sync();
+		assert.equal(f.contents.get("Books/One.md"), original);
+		assert.equal(readNote(f.contents.get("Books/One (incoming).md")).properties[BOOK_ID], "incoming");
+	}
+});
+
+test("dismissal skips the book, continues others and offers it again with the cursor retained", async () => {
+	const f = fixture([reading("one", "One"), reading("two", "Two")], { cursor: 7 });
+	const original = writeNote({ type: "book" }, INSERT_POINT);
+	f.add("Books/One.md", original);
+	let prompts = 0;
+	setModalHandler(modal => { prompts++; modal.close(); });
+	await f.sync.sync();
+	assert.equal(f.contents.get("Books/One.md"), original);
+	assert.ok(f.contents.has("Books/Two.md"));
+	assert.equal(readNote(f.contents.get("Books/Books.md")).properties[CURSOR], 7);
+	assert.ok(!f.requests.some(url => url.pathname.endsWith("/clippings/one")));
+	assert.match(notices.at(-1), /Skipped: One/);
+	await f.sync.sync();
+	assert.equal(prompts, 2);
+});
+
+test("merge rejects concurrent edits during the dialog or before the write", async () => {
+	for (const timing of ["dialog", "write"]) {
+		const concurrent = writeNote({ type: "book", [BOOK_ID]: "someone-else" }, "Concurrent edit\n" + INSERT_POINT);
+		const f = fixture([reading("incoming", "One")], { beforeProcess(file, contents) {
+			if (timing === "write" && file.path === "Books/One.md") contents.set(file.path, concurrent);
+		} });
+		f.add("Books/One.md", writeNote({ type: "book" }, INSERT_POINT));
+		setModalHandler(modal => {
+			if (timing === "dialog") f.contents.set("Books/One.md", concurrent);
+			choose(modal, "Merge");
+		});
+		await f.sync.sync();
+		assert.equal(f.contents.get("Books/One.md"), concurrent);
+		assert.equal(readNote(f.contents.get("Books/Books.md")).properties[CURSOR], 0);
+		assert.match(notices.at(-1), /changed/);
+	}
+});
+
+test("unloading closes the pending dialog and resolves the sync without writing", async () => {
+	const f = fixture([reading("one", "One")]);
+	f.add("Books/One.md", writeNote({ type: "book" }, INSERT_POINT));
+	setModalHandler(() => f.sync.dispose());
+	await f.sync.sync();
+	assert.deepEqual(f.writes, []);
+});
 
 test("global sync touches only progress books, records summary and advances cursor after book writes", async () => {
 	const f = fixture([reading("one", "One: Subtitle"), reading("two", "Two")], {

@@ -766,3 +766,57 @@
 .qol-timer-status:empty {
 	margin-top: 0;
 }
+
+.qol-crosspoint-collision {
+	width: 640px;
+	max-width: 95vw;
+}
+
+.qol-crosspoint-books {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+
+.qol-crosspoint-book {
+	padding: 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.qol-crosspoint-book h3,
+.qol-crosspoint-book h4 {
+	margin: 8px 0;
+}
+
+.qol-crosspoint-cover {
+	position: relative;
+	height: 180px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-muted);
+}
+
+.qol-crosspoint-cover img {
+	position: absolute;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	background: var(--background-primary);
+}
+
+.qol-crosspoint-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
+}
+
+.qol-crosspoint-path,
+.qol-crosspoint-hint {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}

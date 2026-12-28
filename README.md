@@ -323,7 +323,14 @@ Before the first library sync, add `crosspoint-sync-id` manually to existing boo
 notes. There is no title/author matching. A book without a matching ID creates a
 new note. Notes and series live directly in the configured folder. Duplicate IDs
 are errors. New filenames omit subtitles and use only ASCII letters, digits,
-spaces, hyphens, parentheses and underscores; collisions receive an ID suffix.
+spaces, hyphens, parentheses and underscores. If the filename already exists, a
+dialog compares the two books' covers, authors and titles. **Merge** links an
+existing book note without a Crosspoint ID, refreshes its metadata and imports
+clippings from zero while preserving local text and highlights. **Create new**
+keeps the existing note and adds an ID suffix to the new filename. Merge is
+disabled for notes that already have an ID or are not book notes. Closing the
+dialog skips that book, continues with the others and retains the global cursor
+so the book is offered again next sync.
 The full title and title without subtitle are added to aliases; existing aliases
 are preserved. Existing filenames stay unchanged.
 
