@@ -15,16 +15,19 @@ import { TIMER_TYPE, TimerView } from "./timer/view";
 import { TimerController } from "./timer/controller";
 import { normalizePresets } from "./timer/model";
 import { CrosspointSync } from "./crosspoint/sync";
+import { MapsManager } from "./maps/manager";
 
 export default class QolPlugin extends Plugin {
 	settings: QolSettings = DEFAULT_SETTINGS;
 	stickers!: StickerManager;
 	timer!: TimerController;
 	crosspoint!: CrosspointSync;
+	maps!: MapsManager;
 	private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async onload() {
 		await this.loadSettings();
+		this.maps = this.addChild(new MapsManager(this));
 		this.crosspoint = new CrosspointSync(this);
 		this.addCommand({ id: "crosspoint-sync-library", name: "Crosspoint: Sync library", callback: () => this.crosspoint.sync() });
 		this.addCommand({
@@ -170,6 +173,7 @@ export default class QolPlugin extends Plugin {
 	async loadSettings() {
 		const saved = await this.loadData();
 		this.settings = {
+			maps: Object.assign({}, DEFAULT_SETTINGS.maps, saved?.maps),
 			crosspoint: Object.assign({}, DEFAULT_SETTINGS.crosspoint, saved?.crosspoint),
 			oneline:    Object.assign({}, DEFAULT_SETTINGS.oneline,    saved?.oneline),
 			birthdays:  Object.assign({}, DEFAULT_SETTINGS.birthdays,  saved?.birthdays),

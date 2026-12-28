@@ -820,3 +820,47 @@
 	font-size: var(--font-ui-small);
 	overflow-wrap: anywhere;
 }
+/* Maps */
+.qol-geo-link { cursor: pointer; }
+.qol-map { width: 100%; min-width: 0; }
+.qol-map-toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.qol-map-toolbar select { flex: 1; min-width: 0; }
+.qol-map-caption, .qol-map-coordinates { color: var(--text-muted); font-size: var(--font-ui-small); margin: 6px 0; }
+.qol-map-status:not(:empty) { padding: 8px; color: var(--text-warning); font-size: var(--font-ui-small); }
+.qol-map-canvas { width: 100%; height: 320px; min-height: 150px; border-radius: var(--radius-m); isolation: isolate; background: var(--background-secondary); }
+.qol-map-canvas img { max-width: none !important; max-height: none !important; }
+.qol-map-canvas .leaflet-control-attribution { color: #333; background: rgba(255,255,255,.85); font-size: 10px; }
+.qol-map-canvas .leaflet-control-attribution a { color: #176898; }
+.qol-map-canvas .leaflet-bar a { color: #333; background: white; }
+.qol-map-canvas .leaflet-popup-content-wrapper, .qol-map-canvas .leaflet-popup-tip, .qol-map-canvas .leaflet-tooltip { background: var(--background-primary); color: var(--text-normal); }
+.qol-map-pin { position: relative; display: block; width: 30px; height: 38px; color: var(--text-normal); filter: drop-shadow(0 2px 2px #0004); transform-origin: 15px 37px; transition: transform 120ms ease; }
+.qol-map-pin-shape { display: block; width: 30px; height: 38px; fill: var(--background-secondary); stroke: var(--text-muted); stroke-width: 1; }
+.qol-map-pin.is-focused { color: var(--text-on-accent); }
+.qol-map-pin.is-focused .qol-map-pin-shape { fill: var(--interactive-accent); stroke: var(--interactive-accent); }
+.qol-map-pin-sticker { position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1; }
+.qol-map-pin-sticker svg { width: 18px; height: 18px; }
+.qol-map-pin-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.qol-map-marker:hover .qol-map-pin, .qol-map-marker:focus-visible .qol-map-pin { transform: scale(1.1); }
+@media (prefers-reduced-motion: reduce) { .qol-map-pin { transition: none; } }
+.qol-map-overlap { display: block; margin: 5px 0; }
+.qol-map-sidebar { display: flex; flex-direction: column; overflow: hidden; }
+.qol-map-sidebar .qol-map-canvas { flex: 1; }
+.qol-map-search { width: min(1000px, 95vw); max-height: 94vh; }
+.qol-map-search .modal-content { overflow-y: auto; }
+.qol-map-search-form { display: flex; gap: 8px; margin-bottom: 8px; }
+.qol-map-search-form input { flex: 1; min-width: 0; }
+.qol-map-search-status { min-height: 1.5em; margin: 8px 0; color: var(--text-muted); }
+.qol-map-search-columns { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(250px, 1.6fr); gap: 12px; }
+.qol-map-results { max-height: 400px; overflow-y: auto; }
+.qol-map-results h4 { margin: 8px 0; font-size: var(--font-ui-small); color: var(--text-muted); }
+.qol-map-result { display: block; width: 100%; text-align: left; height: auto; white-space: normal; padding: 10px; margin-bottom: 6px; line-height: 1.4; }
+.qol-map-result[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
+.qol-map-field { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+.qol-map-field input { flex: 1; min-width: 0; }
+.qol-map-replace { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+.qol-map-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+@media (max-width: 650px) {
+  .qol-map-search-columns { grid-template-columns: 1fr; }
+  .qol-map-results { max-height: 160px; }
+  .qol-map-search .qol-map-canvas { height: 250px !important; }
+}

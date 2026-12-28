@@ -5,6 +5,31 @@ Configure all of them from one settings pane.
 
 ## Features
 
+### Maps
+
+`qol-map` blocks and **Maps: Open map** show the current note or all vault locations.
+Locations come from coordinate-valued `location` properties, lists of linked places,
+and inline `geo:` links. Markers use note stickers and open their notes; overlapping
+markers offer a choice. The sidebar follows the active note.
+
+Blocks accept `query` (`"$filename$"`, the default, or `""` for all locations),
+`center` (`[latitude, longitude]`), `zoom` (0-19), and `height` (150-1200, default 320).
+Carto Voyager is the only tile provider. Select its API key through Obsidian Secrets
+in Maps settings; the key is not stored in the plugin settings file.
+
+**Maps: Search places** opens a results list and adjustable map preview. Search runs
+only on Search/Enter, using your notes and Nominatim, with caching and serialized
+requests. Drag the marker or click the map before setting a note location, creating
+a place, inserting a geo link or inline map, or copying coordinates. Inline maps
+save the preview center, zoom, and chosen query. The optional location checkbox
+replaces the entire existing location; leaving it unchecked preserves metadata.
+
+New places default to `Places` and `templates/QOL-Place.md`. The template uses plain
+`{{title}}`, `{{aliases}}`, `{{location}}`, `{{date}}`, `{{created}}`, and `{{updated}}`
+placeholders. Leave frontmatter placeholders unquoted to preserve typed arrays.
+The starter template is in `tests/fixtures/maps/QOL-Place.md`. Existing Map View
+blocks and templates are not migrated.
+
 ### One Line
 
 Renders "One Line" journal entries from previous years (same day), or from the
