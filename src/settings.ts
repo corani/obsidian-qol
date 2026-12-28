@@ -1,4 +1,5 @@
 import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import { MapSettings, DEFAULT_MAP_SETTINGS } from "./maps/model";
 import type QolPlugin from "./main";
 import { DEFAULT_TIMER_PRESETS, parsePresets } from "./timer/model";
 import { DEFAULT_CROSSPOINT_SETTINGS, CrosspointSettings } from "./crosspoint/types";
@@ -152,6 +153,7 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
 };
 
 export interface QolSettings {
+	maps: MapSettings;
 	crosspoint: CrosspointSettings;
 	oneline: OneLineSettings;
 	birthdays: BirthdaysSettings;
@@ -166,6 +168,7 @@ export interface QolSettings {
 }
 
 export const DEFAULT_SETTINGS: QolSettings = {
+	maps: DEFAULT_MAP_SETTINGS,
 	crosspoint: DEFAULT_CROSSPOINT_SETTINGS,
 	oneline: DEFAULT_ONELINE_SETTINGS,
 	birthdays: DEFAULT_BIRTHDAYS_SETTINGS,
@@ -201,6 +204,26 @@ export class QolSettingTab extends PluginSettingTab {
 		this.addNavigatorSection(containerEl);
 		this.addTimerSection(containerEl);
 		this.addCrosspointSection(containerEl);
+		this.addMapsSection(containerEl);
+	}
+
+	private addMapsSection(containerEl: HTMLElement) {
+		this.heading(containerEl, "Maps");
+		const card = this.card(containerEl);
+		const settings = this.plugin.settings.maps;
+		const secret = new Setting(card).setName("Carto API key secret")
+			.setDesc("Select or create an Obsidian secret for Carto Voyager tiles.");
+		new SecretComponent(this.app, secret.controlEl).setValue(settings.secret).onChange(async value => {
+			settings.secret = value ?? "";
+			await this.plugin.saveSettings();
+			this.plugin.maps.refresh();
+		});
+		for (const [key, name] of [["folder", "Places folder"], ["template", "Place template"]] as const) {
+			new Setting(card).setName(name).addText(text => text.setPlaceholder(DEFAULT_MAP_SETTINGS[key]).setValue(settings[key]).onChange(async value => {
+				settings[key] = value.trim() || DEFAULT_MAP_SETTINGS[key];
+				await this.plugin.saveSettings();
+			}));
+		}
 	}
 
 	private addCrosspointSection(containerEl: HTMLElement) {

@@ -1,18 +1,20 @@
 import esbuild from "esbuild";
 import builtins from "builtin-modules";
-import { copyFileSync, mkdirSync, readFileSync } from "fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 
 const prod = process.argv[2] === "production";
 const outdir = "dist";
 
 mkdirSync(outdir, { recursive: true });
 copyFileSync("manifest.json", `${outdir}/manifest.json`);
-copyFileSync("styles.css", `${outdir}/styles.css`);
+const leafletCss = readFileSync("node_modules/leaflet/dist/leaflet.css", "utf8").replace(/url\(images\/[^)]+\)/g, "none");
+writeFileSync(`${outdir}/styles.css`, leafletCss + "\n" + readFileSync("styles.css", "utf8"));
 
 const ctx = await esbuild.context({
 	entryPoints: ["src/main.ts"],
 	bundle: true,
-	banner: { js: `/*! Emoji data: emojibase-data\n${readFileSync("node_modules/emojibase-data/LICENSE", "utf8")}\n*/` },
+	alias: { leaflet: "leaflet/dist/leaflet-src.esm.js" },
+	banner: { js: `/*! Emoji data: emojibase-data\n${readFileSync("node_modules/emojibase-data/LICENSE", "utf8")}\nLeaflet\n${readFileSync("node_modules/leaflet/LICENSE", "utf8")}\n*/` },
 	external: ["obsidian", "electron", "@codemirror/*", ...builtins],
 	format: "cjs",
 	target: "es2018",
