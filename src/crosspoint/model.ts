@@ -170,6 +170,50 @@ export function summary(results: SyncResult[]): string {
 	const changed = results.filter(result => result.changes.length);
 	const item = (result: SyncResult) => wikiLink(result.path, result.title) + " (" + result.changes.join(", ") + ")";
 	if (changed.length === 0) return "";
-	if (changed.length === 1) return "- [i] Crosspoint sync: " + item(changed[0]);
-	return "- [i] Crosspoint sync:\n" + changed.map(result => "\t- [i] " + item(result)).join("\n");
+	return "- [i] Crosspoint Sync:\n" + changed.map(result => "\t- [i] " + item(result)).join("\n");
+}
+
+export function mergeDailySummary(content: string, section: string, text: string): string {
+	if (!text) return content;
+	const newline = content.includes("\r\n") ? "\r\n" : "\n";
+	const lines = content.split(/\r?\n/);
+	const blocks: { start: number; end: number; items: string[] }[] = [];
+	let start = -1, end = lines.length, fence = "";
+	for (let i = 0; i < lines.length; i++) {
+		const marker = /^ {0,3}(`{3,}|~{3,})/.exec(lines[i])?.[1];
+		if (marker) {
+			if (!fence) fence = marker;
+			else if (marker[0] === fence[0] && marker.length >= fence.length) fence = "";
+			continue;
+		}
+		if (fence) continue;
+		if (start < 0) {
+			if (lines[i].trim().toLocaleLowerCase() === ("## " + section).toLocaleLowerCase()) start = i;
+			continue;
+		}
+		if (/^#{1,2}\s/.test(lines[i])) { end = i; break; }
+		const match = /^- \[i\] Crosspoint sync:\s*(.*)$/i.exec(lines[i]);
+		if (!match) continue;
+		const block = { start: i, end: i + 1, items: match[1] ? ["\t- [i] " + match[1]] : [] };
+		while (block.end < lines.length && /^(\t| {2,})\s*\S/.test(lines[block.end])) {
+			block.items.push(lines[block.end++].replace(/^ {2,}(?=- \[i\])/, "\t"));
+		}
+		blocks.push(block);
+		i = block.end - 1;
+	}
+	const incoming = text.split("\n");
+	if (blocks.length) {
+		const combined = [incoming[0], ...blocks.flatMap(block => block.items), ...incoming.slice(1)];
+		for (let i = blocks.length - 1; i >= 0; i--) {
+			const block = blocks[i];
+			lines.splice(block.start, block.end - block.start, ...(i === 0 ? combined : []));
+		}
+	} else if (start < 0) {
+		return (content.trimEnd() ? content.trimEnd() + newline + newline : "") + "## " + section + newline + newline + incoming.join(newline) + newline;
+	} else {
+		const sectionEnd = end;
+		while (end > start + 1 && !lines[end - 1].trim()) end--;
+		lines.splice(end, sectionEnd - end, ...(end === start + 1 ? [""] : []), ...incoming, "");
+	}
+	return lines.join(newline);
 }

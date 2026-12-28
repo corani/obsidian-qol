@@ -40,7 +40,7 @@ const { outputFiles } = await build({
 	} }],
 });
 const api = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
-const { readNote, writeNote, parseAuthors, renderTemplate, bookProperties, filename, appendClippings,
+const { readNote, writeNote, parseAuthors, renderTemplate, bookProperties, filename, appendClippings, mergeDailySummary,
 	CURSOR, BOOK_ID, INSERT_POINT, timestamp, CrosspointClient, CrosspointSync, DEFAULT_CROSSPOINT_SETTINGS, setHandler, notices } = api;
 const bookTemplate = await readFile("tests/fixtures/crosspoint/Crosspoint-Book.md", "utf8");
 const seriesTemplate = await readFile("tests/fixtures/crosspoint/Crosspoint-Series.md", "utf8");
@@ -231,8 +231,8 @@ test("global sync touches only progress books, records summary and advances curs
 	assert.equal(book.properties.state, "reading");
 	assert.ok(book.body.includes("highlight_id: ko-clip"));
 	assert.ok(!f.contents.has("Books/Two.md"));
-	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint sync: [[Books/One|One: Subtitle]] (new book, +1 clipping)"));
-	assert.equal(f.contents.get(f.dailyPath), "## Notes\n\n- [i] Existing note\n- [i] Crosspoint sync: [[Books/One|One: Subtitle]] (new book, +1 clipping)\n\n## Journal\nKeep this.\n");
+	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint Sync:\n\t- [i] [[Books/One|One: Subtitle]] (new book, +1 clipping)"));
+	assert.equal(f.contents.get(f.dailyPath), "## Notes\n\n- [i] Existing note\n- [i] Crosspoint Sync:\n\t- [i] [[Books/One|One: Subtitle]] (new book, +1 clipping)\n\n## Journal\nKeep this.\n");
 	assert.equal(readNote(f.contents.get("Books/Books.md")).properties[CURSOR], 50);
 	assert.equal(f.writes.at(-1), "Books/Books.md");
 });
@@ -274,7 +274,7 @@ test("series authors merge without removing existing content and summaries group
 	assert.ok(series.body.includes("Keep this description."));
 	assert.ok(series.body.includes("[[Original Author]], [[New Author]]"));
 	assert.ok(readNote(f.contents.get("Books/One.md")).body.includes("[[Books/Series|Series]] 2 | [[New Author]]"));
-	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint sync:\n\t- [i] [[Books/One|One]]"));
+	assert.ok(f.contents.get(f.dailyPath).includes("- [i] Crosspoint Sync:\n\t- [i] [[Books/One|One]]"));
 });
 
 test("a book and series with the same title get separate files", async () => {
@@ -342,7 +342,7 @@ test("missing daily notes are created silently and no summary failure advances t
 	};
 	await f.sync.sync();
 	assert.ok(created);
-	assert.match(f.contents.get(f.dailyPath), /## Notes[\s\S]*Crosspoint sync/);
+	assert.match(f.contents.get(f.dailyPath), /## Notes[\s\S]*Crosspoint Sync/);
 	const failed = fixture([reading("one")]);
 	const process = failed.plugin.app.vault.process;
 	failed.plugin.app.vault.process = async (file, transform) => {
@@ -377,14 +377,14 @@ test("daily summaries use tab-indented children without padding adjacent list en
 	f.contents.set(f.dailyPath, "## Notes\n\n- [i] Earlier\n\t- [i] Nested\n\n\n## Journal\nKeep this.\n");
 	await f.sync.sync();
 	assert.equal(f.contents.get(f.dailyPath), [
-		"## Notes", "", "- [i] Earlier", "\t- [i] Nested", "- [i] Crosspoint sync:",
+		"## Notes", "", "- [i] Earlier", "\t- [i] Nested", "- [i] Crosspoint Sync:",
 		"\t- [i] [[Books/One|One]] (new book)", "\t- [i] [[Books/Two|Two]] (new book)",
 		"", "## Journal", "Keep this.", "",
 	].join("\n"));
 });
 
 test("empty and missing Notes sections get one separating blank line and no leading padding", async () => {
-	const entry = "- [i] Crosspoint sync: [[Books/One|One]] (new book)";
+	const entry = "- [i] Crosspoint Sync:\n\t- [i] [[Books/One|One]] (new book)";
 	for (const [input, expected] of [
 		["", "## Notes\n\n" + entry + "\n"],
 		["## Notes\n\n\n", "## Notes\n\n" + entry + "\n"],
@@ -395,4 +395,49 @@ test("empty and missing Notes sections get one separating blank line and no lead
 		await f.sync.sync();
 		assert.equal(f.contents.get(f.dailyPath), expected);
 	}
+});
+
+test("later syncs append repeated book updates to one daily block, without moving nearby notes", async () => {
+	const book = reading("one", "One");
+	const f = fixture([book]);
+	await f.sync.sync();
+	f.contents.set(f.dailyPath, f.contents.get(f.dailyPath).replace("\n\n## Journal", "\n- [i] Later note\n\n## Journal"));
+	book.page_count = 456;
+	await f.sync.sync();
+	assert.equal(f.contents.get(f.dailyPath), [
+		"## Notes", "", "- [i] Existing note", "- [i] Crosspoint Sync:",
+		"\t- [i] [[Books/One|One]] (new book)", "\t- [i] [[Books/One|One]] (metadata updated)",
+		"- [i] Later note", "", "## Journal", "Keep this.", "",
+	].join("\n"));
+	const before = f.contents.get(f.dailyPath);
+	await f.sync.sync();
+	assert.equal(f.contents.get(f.dailyPath), before);
+});
+
+test("existing inline and multiline summaries consolidate in chronological order", () => {
+	const before = [
+		"## Notes", "", "- [i] Crosspoint sync: [[One]] (metadata updated)",
+		"- [i] Unrelated note", "- [i] Crosspoint sync:", "\t- [i] [[Two]] (+1 clipping)",
+		"", "## Journal", "- [i] Crosspoint sync: leave this alone", "",
+	].join("\n");
+	const incoming = "- [i] Crosspoint Sync:\n\t- [i] [[One]] (marked read)";
+	assert.equal(mergeDailySummary(before, "Notes", incoming), [
+		"## Notes", "", "- [i] Crosspoint Sync:", "\t- [i] [[One]] (metadata updated)",
+		"\t- [i] [[Two]] (+1 clipping)", "\t- [i] [[One]] (marked read)", "- [i] Unrelated note",
+		"", "## Journal", "- [i] Crosspoint sync: leave this alone", "",
+	].join("\n"));
+});
+
+test("summary merging respects code fences, the configured section and CRLF line endings", () => {
+	const fence = String.fromCharCode(96).repeat(3);
+	const before = [
+		"## Notes", "- [i] Crosspoint sync: other section", "## Reading updates", "",
+		fence + "markdown", "## Fake heading", "- [i] Crosspoint sync: example", fence,
+		"- [i] Crosspoint Sync:", "\t- [i] [[One]] (metadata updated)", "", "## Journal", "",
+	].join("\r\n");
+	const incoming = "- [i] Crosspoint Sync:\n\t- [i] [[One]] (marked read)";
+	assert.equal(mergeDailySummary(before, "Reading updates", incoming), before.replace(
+		"\t- [i] [[One]] (metadata updated)",
+		"\t- [i] [[One]] (metadata updated)\r\n\t- [i] [[One]] (marked read)",
+	));
 });

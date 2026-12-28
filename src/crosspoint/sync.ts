@@ -2,7 +2,7 @@ import { Notice, Platform, TFile } from "obsidian";
 import type QolPlugin from "../main";
 import { getOrCreateDailyNote } from "../capture/inserter";
 import { CrosspointClient } from "./client";
-import { BOOK_ID, CURSOR, appendClippings, authorLinks, bookProperties, filename, mergeNames,
+import { BOOK_ID, CURSOR, appendClippings, authorLinks, bookProperties, filename, mergeDailySummary, mergeNames,
 	parseAuthors, readCursor, readNote, refreshBookBody, renderTemplate, stringList, summary,
 	timestamp, wikiLink, writeNote } from "./model";
 import type { Properties } from "./model";
@@ -288,16 +288,7 @@ export class CrosspointSync {
 		if (!file) throw new Error("Could not create the daily note for the sync summary.");
 		await this.plugin.app.vault.process(file, content => {
 			this.checkActive();
-			const section = this.plugin.settings.capture.notesSection;
-			const lines = content.split("\n");
-			const start = lines.findIndex(line => line.trim().toLocaleLowerCase() === ("## " + section).toLocaleLowerCase());
-			if (start < 0) return (content.trimEnd() ? content.trimEnd() + "\n\n" : "") + "## " + section + "\n\n" + text + "\n";
-			let end = start + 1;
-			while (end < lines.length && !/^#{1,2}\s/.test(lines[end])) end++;
-			const sectionEnd = end;
-			while (end > start + 1 && !lines[end - 1].trim()) end--;
-			lines.splice(end, sectionEnd - end, ...(end === start + 1 ? [""] : []), ...text.split("\n"), "");
-			return lines.join("\n");
+			return mergeDailySummary(content, this.plugin.settings.capture.notesSection, text);
 		});
 	}
 }

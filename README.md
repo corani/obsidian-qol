@@ -352,9 +352,11 @@ creation fields and stamp `updated` using the existing timestamp setting.
 
 Progress appears in the desktop status bar, or one updating notice on mobile.
 Only one sync runs at a time. A global sync with content changes appends a concise
-linked summary to today's daily note in the configured Notes section. One changed
-book uses one line; multiple books use nested info items. Cursor-only changes add
-no journal entry. Missing daily notes use the core Daily Notes folder/template.
+linked summary to today's daily note in the configured Notes section. Updates use
+tab-indented info items under one Crosspoint Sync entry, even for a single book.
+Later syncs append items to that day's entry, retaining separate updates for the
+same book. Cursor-only changes add no journal entry. Missing daily notes use the
+core Daily Notes folder/template.
 
 All features are configured from a single settings pane (Settings → Quality of Life),
 with a section per feature.
