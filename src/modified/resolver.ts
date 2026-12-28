@@ -1,4 +1,5 @@
 import { App, TFile } from "obsidian";
+import { parseWeek, weekOf } from "../weeks";
 import type { BlockConfig } from "./parser";
 import type { ModifiedSettings } from "../settings";
 
@@ -51,15 +52,6 @@ function toLocalMonth(d: Date): string {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-// ISO week string "YYYY-Www" for a given Date
-function isoWeek(d: Date): string {
-	const thursday = new Date(d);
-	thursday.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);
-	const yearStart = new Date(thursday.getFullYear(), 0, 1);
-	const week = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-	return `${thursday.getFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-
 // Resolve anchor date from block config + context note frontmatter + filename
 export function resolveAnchorDate(app: App, contextPath: string, config: BlockConfig): Date | null {
 	// 1. Block config date
@@ -86,14 +78,7 @@ export function resolveAnchorDate(app: App, contextPath: string, config: BlockCo
 	const stem = contextPath.split("/").pop()?.replace(/\.md$/, "") ?? "";
 	const bare = stem.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 	if (bare) return new Date(+bare[1], +bare[2] - 1, +bare[3]);
-	const wm = stem.match(/^(\d{4})-W(\d{2})$/);
-	if (wm) {
-		const year = +wm[1], week = +wm[2];
-		const jan4 = new Date(year, 0, 4);
-		const monday = new Date(jan4);
-		monday.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7) + (week - 1) * 7);
-		return monday;
-	}
+	if (/^\d{4}-W\d{2}$/.test(stem)) return parseWeek(stem);
 	const mm = stem.match(/^(\d{4})-(\d{2})$/);
 	if (mm) return new Date(+mm[1], +mm[2] - 1, 1);
 
@@ -134,7 +119,7 @@ function getDisplayTitle(app: App, file: TFile): string {
 // Returns true if the date string/value matches the anchor period
 function inPeriod(date: Date, anchor: Date, period: "day" | "week" | "month"): boolean {
 	if (period === "day")   return toLocalDay(date) === toLocalDay(anchor);
-	if (period === "week")  return isoWeek(date) === isoWeek(anchor);
+	if (period === "week")  return weekOf(date) === weekOf(anchor);
 	return toLocalMonth(date) === toLocalMonth(anchor);
 }
 

@@ -34,7 +34,7 @@ when they have no summary or children. Missing review notes are represented when
 they have child entries; entirely absent branches are omitted. Notes are never
 created or rewritten by the block.
 
-Weeks run Monday-Sunday. A week spanning two months appears in both, with the same
+Weeks follow Obsidian's current locale. A week spanning two months appears in both, with the same
 weekly summary but only that month's daily entries. Entries retain their full
 Markdown and source-note links, ordered oldest first. `limit` only applies to day mode.
 Configure weekly and monthly source folders in the One Line settings; review
@@ -99,7 +99,9 @@ section: Goals*         # optional: heading prefix, or exact heading without *
 ````
 
 The date defaults to the containing note's `date`, then `created` frontmatter, then
-its daily, weekly, or monthly filename. Weekly filenames use the ISO week's Monday.
+its daily, weekly, or monthly filename. Weekly filenames use the locale week's first day.
+Week numbering follows Obsidian's current locale (`gggg-[W]ww`), as do One Line,
+Birthdays, and Created/Modified Notes.
 Sources are `Journal/Weekly/YYYY-Www.md` or `Journal/Monthly/YYYY-MM.md`; folders and
 the default section (`Goals*`) are configurable in **Settings → Quality of Life → Goals**.
 The first matching heading is used, including tasks under its subheadings.

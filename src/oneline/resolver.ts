@@ -1,4 +1,5 @@
 import { App, TFile } from "obsidian";
+import { parseWeek, weekOf } from "../weeks";
 import type { BlockConfig } from "./parser";
 import type { OneLineSettings } from "../settings";
 
@@ -12,14 +13,6 @@ function parseLocalDate(s: string): Date | null {
 
 function parseDailyFilename(name: string): Date | null {
 	return /^\d{4}-\d{2}-\d{2}$/.test(name) ? parseLocalDate(name) : null;
-}
-
-export function isoWeekOf(d: Date): string {
-	const thursday = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-	thursday.setUTCDate(thursday.getUTCDate() - ((thursday.getUTCDay() + 6) % 7) + 3);
-	const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
-	const week = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-	return thursday.getUTCFullYear() + "-W" + String(week).padStart(2, "0");
 }
 
 export function resolveAnchorDate(
@@ -50,14 +43,7 @@ export function resolveAnchorDate(
 	if (/^\d{4}-\d{2}$/.test(stem)) return parseLocalDate(stem + "-01");
 	if (/^\d{4}$/.test(stem)) return parseLocalDate(stem + "-01-01");
 
-	const wm = stem.match(/^(\d{4})-W(\d{2})$/);
-	if (wm) {
-		const year = +wm[1], week = +wm[2];
-		const jan4 = new Date(year, 0, 4);
-		const monday = new Date(jan4);
-		monday.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7) + (week - 1) * 7);
-		return monday;
-	}
+	if (/^\d{4}-W\d{2}$/.test(stem)) return parseWeek(stem);
 
 	return null;
 }
@@ -96,14 +82,14 @@ export function resolveWeekFiles(
 	const anchor = resolveAnchorDate(app, contextPath, config);
 	if (!anchor) return [];
 
-	const targetWeek = isoWeekOf(anchor);
+	const targetWeek = weekOf(anchor);
 	const folder = settings.dailyNotesFolder.replace(/\/$/, "");
 
 	return app.vault.getMarkdownFiles()
 		.filter(f => {
 			if (!f.path.startsWith(folder + "/")) return false;
 			const d = parseDailyFilename(f.name.replace(/\.md$/, ""));
-			return d !== null && isoWeekOf(d) === targetWeek;
+			return d !== null && weekOf(d) === targetWeek;
 		})
 		.sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { moment, momentPath, momentExport } from "./fixtures/obsidian-moment.mjs";
 
 const { outputFiles } = await build({
+	external: [momentPath],
 	stdin: {
-		contents: 'export * from "./src/oneline/parser"; export * from "./src/oneline/resolver"; export * from "./src/oneline/renderer"; export * from "./src/oneline/review"; export * from "./src/oneline/extractor"; export { Element } from "obsidian";',
+		contents: 'export * from "./src/oneline/parser"; export * from "./src/oneline/resolver"; export * from "./src/oneline/renderer"; export * from "./src/oneline/review"; export * from "./src/oneline/extractor"; export { Element } from "obsidian"; export * from "./src/weeks";',
 		resolveDir: process.cwd(), loader: "ts",
 	},
 	bundle: true, write: false, format: "esm", platform: "node",
@@ -12,7 +14,7 @@ const { outputFiles } = await build({
 		name: "mock-obsidian",
 		setup(build) {
 			build.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "mock" }));
-			build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: [
+			build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: [momentExport,
 				'export class Element {',
 				' children = []; dataset = {}; attributes = {}; open = false;',
 				' constructor(tag = "div", options = {}) { this.tag = tag; this.className = options.cls ?? ""; this.textContent = options.text ?? ""; }',
@@ -34,7 +36,7 @@ const { outputFiles } = await build({
 		},
 	}],
 });
-const { parseBlockConfig, resolveAnchorDate, resolveReviewFiles, resolveDayFiles, resolveWeekFiles, resolveReviewTree, isoWeekOf, extractSection, OneLineBlock, Element } = await import(
+const { parseBlockConfig, resolveAnchorDate, resolveReviewFiles, resolveDayFiles, resolveWeekFiles, resolveReviewTree, weekOf, extractSection, OneLineBlock, Element } = await import(
 	"data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64")
 );
 
@@ -108,11 +110,11 @@ test("reviews include complete months and years, leap days, and no adjacent or i
 	}
 });
 
-test("day keeps historical results and its limit; week stays within the ISO week", () => {
+test("day keeps historical results and its limit; week stays within the locale week", () => {
 	const f = fixture();
 	for (const date of ["2022-01-01", "2023-01-01", "2024-01-01", "2024-12-29", "2024-12-30", "2025-01-01", "2025-01-05", "2025-01-06"]) f.add("Journal/Daily/" + date + ".md");
 	assert.deepEqual(resolveDayFiles(f.app, settings, "2025-01-01.md", { period: "day", limit: 2 }).map(f => f.name), ["2024-01-01.md", "2023-01-01.md"]);
-	assert.deepEqual(resolveWeekFiles(f.app, settings, "2025-01-01.md", { period: "week" }).map(f => f.name), ["2024-12-30.md", "2025-01-01.md", "2025-01-05.md"]);
+	assert.deepEqual(resolveWeekFiles(f.app, settings, "2025-01-01.md", { period: "week" }).map(f => f.name), ["2024-12-29.md", "2024-12-30.md", "2025-01-01.md"]);
 });
 
 function text(el) { return el.textContent + el.children.map(text).join(""); }
@@ -139,7 +141,7 @@ test("month review handles written, missing, query-only, and absent weekly summa
 	f.add("Journal/Daily/2024-02-19.md", "## One Line\n\n## Other\nNot an entry.");
 	const tree = await resolveReviewTree(f.app, settings, "2024-02.md", { period: "month" });
 	assert.deepEqual(tree.map(node => node.lines), [["A **good** week with [[Friends]]."], [], [], [], []]);
-	assert.deepEqual(tree.map(node => node.children.length), [2, 1, 1, 1, 1]);
+	assert.deepEqual(tree.map(node => node.children.length), [1, 2, 1, 1, 1]);
 	assert.equal(tree.at(-1).file, null);
 	const el = new Element();
 	await new OneLineBlock(f.app, settings, "period: month", el, { sourcePath: "2024-02.md" }).onload();
@@ -198,11 +200,11 @@ test("review notes without children remain visible, including summaries and quer
 	}
 });
 
-test("spanning weeks appear in both months with clipped days, including ISO year boundaries", async () => {
+test("spanning weeks appear in both months with clipped days, including locale week-year boundaries", async () => {
 	const f = fixture();
 	for (const date of ["2023-12-31", "2024-01-01", "2024-01-31", "2024-02-01", "2024-12-30", "2025-01-01"]) f.add("Journal/Daily/" + date + ".md");
 	f.add("Journal/Weekly/2024-W05.md", "## One Line\nSpanning summary.");
-	f.add("Journal/Weekly/2025-W01.md", "## One Line\nNext ISO year.");
+	f.add("Journal/Weekly/2025-W01.md", "## One Line\nNext week-year.");
 	let reads = 0;
 	const cachedRead = f.app.vault.cachedRead;
 	f.app.vault.cachedRead = file => { if (file.name === "2024-W05.md") reads++; return cachedRead(file); };
@@ -230,15 +232,37 @@ test("custom folders and sections apply to every level", async () => {
 	assert.deepEqual(tree[0].children[0].children[0].lines, ["Daily."]);
 });
 
-test("ISO week keys stay correct through daylight-saving changes and year boundaries", () => {
+test("Locale week keys stay correct through daylight-saving changes and year boundaries", () => {
 	const oldTZ = process.env.TZ;
 	try {
 		process.env.TZ = "America/Los_Angeles";
-		for (const [date, key] of [[new Date(2026, 2, 8), "2026-W10"], [new Date(2026, 2, 9), "2026-W11"], [new Date(2021, 0, 1), "2020-W53"], [new Date(2024, 11, 30), "2025-W01"]]) assert.equal(isoWeekOf(date), key);
+		for (const [date, key] of [[new Date(2026, 2, 8), "2026-W11"], [new Date(2026, 2, 9), "2026-W11"], [new Date(2021, 0, 1), "2021-W01"], [new Date(2024, 11, 30), "2025-W01"], [new Date(2026, 11, 28), "2027-W01"]]) assert.equal(weekOf(date), key);
 	} finally {
 		if (oldTZ === undefined) delete process.env.TZ;
 		else process.env.TZ = oldTZ;
 	}
+});
+
+test("weekly filenames, daily filtering and review groups all follow locale boundaries", async () => {
+	const locale = moment.locale();
+	try {
+		const f = fixture();
+		for (const date of ["2026-12-26", "2026-12-27", "2026-12-28", "2027-01-02", "2027-01-03"]) f.add("Journal/Daily/" + date + ".md");
+		const weekly = f.add("Journal/Weekly/2027-W01.md", "## One Line\nNew year.");
+		moment.locale("en");
+		assert.equal(resolveAnchorDate(f.app, weekly.path, { period: "week" }).getTime(), new Date(2026, 11, 27).getTime());
+		assert.deepEqual(resolveWeekFiles(f.app, settings, weekly.path, { period: "week" }).map(file => file.name), ["2026-12-27.md", "2026-12-28.md", "2027-01-02.md"]);
+		const december = await resolveReviewTree(f.app, settings, "2026-12.md", { period: "month" });
+		assert.equal(december.at(-1).file, weekly);
+		assert.deepEqual(december.at(-1).children.map(day => day.key), ["2026-12-27", "2026-12-28"]);
+		const january = await resolveReviewTree(f.app, settings, "2027-01.md", { period: "month" });
+		assert.equal(january[0].file, weekly);
+		assert.deepEqual(january[0].children.map(day => day.key), ["2027-01-02"]);
+		moment.locale("en-gb");
+		assert.equal(resolveAnchorDate(f.app, weekly.path, { period: "week" }).getTime(), new Date(2027, 0, 4).getTime());
+		assert.deepEqual(resolveWeekFiles(f.app, settings, "2026-12-28.md", { period: "week" }).map(file => file.name), ["2026-12-28.md", "2027-01-02.md", "2027-01-03.md"]);
+		assert.equal(resolveAnchorDate(f.app, "2027-W54.md", { period: "week" }), null);
+	} finally { moment.locale(locale); }
 });
 
 test("empty reviews show a message without empty groups or controls", async () => {

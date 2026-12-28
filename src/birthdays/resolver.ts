@@ -1,4 +1,5 @@
 import { App, TFile } from "obsidian";
+import { parseWeek, startOfWeek, endOfWeek } from "../weeks";
 import type { BlockConfig } from "./parser";
 import type { BirthdaysSettings } from "../settings";
 
@@ -40,9 +41,8 @@ export function resolveAnchorDate(
 ): Date | null {
 	// 1. Block config date
 	if (config.date) {
-		const raw = config.date.toLowerCase() === "today" ? new Date().toISOString().slice(0, 10) : config.date;
-		const d = new Date(raw);
-		if (!isNaN(d.getTime())) return d;
+		const d = config.date.toLowerCase() === "today" ? new Date() : parseFrontmatterDate(config.date);
+		if (d && !isSentinel(d)) return d;
 	}
 
 	// 2. Frontmatter date
@@ -50,8 +50,8 @@ export function resolveAnchorDate(
 	if (file) {
 		const fm = app.metadataCache.getFileCache(file)?.frontmatter;
 		if (fm?.date) {
-			const d = new Date(fm.date);
-			if (!isNaN(d.getTime())) return d;
+			const d = parseFrontmatterDate(fm.date);
+			if (d && !isSentinel(d)) return d;
 		}
 	}
 
@@ -59,18 +59,11 @@ export function resolveAnchorDate(
 	const stem = contextPath.split("/").pop()?.replace(/\.md$/, "") ?? "";
 	// YYYY-MM-DD
 	if (/^\d{4}-\d{2}-\d{2}$/.test(stem)) {
-		const d = new Date(stem);
-		if (!isNaN(d.getTime())) return d;
+		const d = parseFrontmatterDate(stem);
+		if (d && !isSentinel(d)) return d;
 	}
-	// YYYY-Www -- use Monday of that week
-	const wm = stem.match(/^(\d{4})-W(\d{2})$/);
-	if (wm) {
-		const year = +wm[1], week = +wm[2];
-		const jan4 = new Date(year, 0, 4);
-		const monday = new Date(jan4);
-		monday.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7) + (week - 1) * 7);
-		return monday;
-	}
+	// YYYY-Www -- use the locale week start
+	if (/^\d{4}-W\d{2}$/.test(stem)) return parseWeek(stem);
 	// YYYY-MM
 	const mm = stem.match(/^(\d{4})-(\d{2})$/);
 	if (mm) return new Date(+mm[1], +mm[2] - 1, 1);
@@ -83,23 +76,14 @@ function matchesDay(born: Date, anchor: Date): boolean {
 	return born.getMonth() === anchor.getMonth() && born.getDate() === anchor.getDate();
 }
 
-// Returns true if birth month/day falls within the ISO week containing anchor
+// Returns true if birth month/day falls within the locale week containing anchor.
 function matchesWeek(born: Date, anchor: Date): boolean {
-	// Find Monday of the anchor's week
-	const monday = new Date(anchor);
-	monday.setDate(anchor.getDate() - ((anchor.getDay() + 6) % 7));
-	monday.setHours(0, 0, 0, 0);
-	const sunday = new Date(monday);
-	sunday.setDate(monday.getDate() + 6);
-	sunday.setHours(23, 59, 59, 999);
-
-	// Compare using this year so month-boundary weeks work correctly
+	const start = startOfWeek(anchor);
+	const end = endOfWeek(anchor);
 	const year = anchor.getFullYear();
-	const bornThisYear = new Date(year, born.getMonth(), born.getDate());
-	// Also check adjacent years for weeks spanning Dec/Jan
 	for (const y of [year - 1, year, year + 1]) {
 		const candidate = new Date(y, born.getMonth(), born.getDate());
-		if (candidate >= monday && candidate <= sunday) return true;
+		if (candidate >= start && candidate <= end) return true;
 	}
 	return false;
 }

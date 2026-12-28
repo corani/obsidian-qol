@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { momentPath, momentExport } from "./fixtures/obsidian-moment.mjs";
 
 const { outputFiles } = await build({
+	external: [momentPath],
 	stdin: {
 		contents: 'export { QuickCaptureModal } from "./src/capture/modal"; export { appendToSection } from "./src/capture/inserter"; export { notices } from "obsidian";',
 		resolveDir: process.cwd(),
@@ -17,7 +19,7 @@ const { outputFiles } = await build({
 		setup(build) {
 			build.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "mock" }));
 			build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({
-				contents: `
+				contents: momentExport + `
 					class Element {
 						children = [];
 						events = {};

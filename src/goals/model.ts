@@ -1,4 +1,5 @@
 import type { App, TFile } from "obsidian";
+import { weekOf } from "../weeks";
 import { resolveAnchorDate } from "../modified/resolver";
 import type { GoalsSettings } from "../settings";
 
@@ -66,12 +67,7 @@ export function resolveGoalsFile(app: App, contextPath: string, config: GoalsCon
 	if (config.period === "monthly") {
 		stem = `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, "0")}`;
 	} else {
-		// UTC calendar arithmetic avoids DST changing the ISO week number.
-		const thursday = new Date(Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate()));
-		thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
-		const year = thursday.getUTCFullYear();
-		const week = Math.ceil(((thursday.getTime() - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7);
-		stem = `${year}-W${String(week).padStart(2, "0")}`;
+		stem = weekOf(anchor);
 	}
 	const folder = (config.period === "weekly" ? settings.weeklyNotesFolder : settings.monthlyNotesFolder).replace(/\/+$/, "");
 	const path = `${folder ? `${folder}/` : ""}${stem}.md`;

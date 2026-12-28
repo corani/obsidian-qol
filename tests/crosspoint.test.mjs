@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
+import { momentPath, momentExport } from "./fixtures/obsidian-moment.mjs";
 
 const { outputFiles } = await build({
+	external: [momentPath],
 	stdin: {
 		contents: 'export * from "./src/crosspoint/model"; export * from "./src/crosspoint/client"; export * from "./src/crosspoint/sync"; export * from "./src/crosspoint/types"; export { notices, setHandler, setModalHandler } from "obsidian";',
 		resolveDir: process.cwd(), loader: "ts",
@@ -11,7 +13,7 @@ const { outputFiles } = await build({
 	bundle: true, write: false, format: "esm", platform: "node",
 	plugins: [{ name: "mock-obsidian", setup(build) {
 		build.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "mock" }));
-		build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: `
+		build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: momentExport + `
 			export function parseYaml(source) {
 				if (source.trim().startsWith("{")) return JSON.parse(source);
 				const result = {};

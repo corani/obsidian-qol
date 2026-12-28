@@ -1,8 +1,9 @@
+import { weekOf, endOfWeek } from "../weeks";
 import type { App, TFile } from "obsidian";
 import type { OneLineSettings } from "../settings";
 import type { BlockConfig } from "./parser";
 import { extractSection } from "./extractor";
-import { isoWeekOf, resolveAnchorDate, resolveReviewFiles } from "./resolver";
+import { resolveAnchorDate, resolveReviewFiles } from "./resolver";
 
 export interface ReviewNode {
 	kind: "month" | "week" | "day";
@@ -49,8 +50,9 @@ export async function resolveReviewTree(app: App, settings: OneLineSettings, con
 		const weeks: ReviewNode[] = [];
 		for (let start = 1; start <= lastDay;) {
 			const date = new Date(year, month, start);
-			const end = Math.min(lastDay, start + 6 - (date.getDay() + 6) % 7);
-			const weekKey = isoWeekOf(date);
+			const last = endOfWeek(date);
+			const end = last.getMonth() === month ? last.getDate() : lastDay;
+			const weekKey = weekOf(date);
 			const file = find(settings.weeklyNotesFolder, weekKey);
 			const children = days.filter(day => day.key.startsWith(monthKey) && +day.key.slice(8) >= start && +day.key.slice(8) <= end);
 			const lines = await read(file);

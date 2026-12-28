@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { moment, momentPath, momentExport } from "./fixtures/obsidian-moment.mjs";
 
 const { outputFiles } = await build({
+	external: [momentPath],
 	stdin: {
 		contents: 'export * from "./src/goals/model"; export * from "./src/goals/renderer"; export * from "./src/next-actions/renderer"; export { Element, notices, rendered } from "obsidian";',
 		resolveDir: process.cwd(),
@@ -17,7 +19,7 @@ const { outputFiles } = await build({
 		setup(build) {
 			build.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "mock" }));
 			build.onLoad({ filter: /.*/, namespace: "mock" }, () => ({
-				contents: `
+				contents: momentExport + `
 					export class Element {
 						children = []; dataset = {}; events = {}; disabled = false;
 						constructor(tag = "div", options = {}) { this.tag = tag; this.className = options.cls; this.textContent = options.text; }
@@ -110,7 +112,9 @@ test("resolves weekly/monthly sources using date, created, and daily/weekly/mont
 		[{}, contextPath, "weekly", weeklyPath],
 		[{}, "Journal/Weekly/2026-W40.md", "monthly", "Journal/Monthly/2026-09.md"],
 		[{}, "Journal/Monthly/2026-10.md", "monthly", "Journal/Monthly/2026-10.md"],
-		[{ date: "2021-01-01" }, contextPath, "weekly", "Journal/Weekly/2020-W53.md"],
+		[{ date: "2026-12-28" }, contextPath, "weekly", "Journal/Weekly/2027-W01.md"],
+		[{}, "Journal/Weekly/2027-W01.md", "monthly", "Journal/Monthly/2026-12.md"],
+		[{ date: "2021-01-01" }, contextPath, "weekly", "Journal/Weekly/2021-W01.md"],
 	]) {
 		const f = fixture(frontmatter);
 		f.add(path);
@@ -121,6 +125,19 @@ test("resolves weekly/monthly sources using date, created, and daily/weekly/mont
 	const override = f.add("Journal/Monthly/2025-12.md");
 	assert.equal(resolveGoalsFile(f.app, contextPath, { period: "monthly", date: "2025-12-31" }, settings), override);
 	assert.throws(() => resolveGoalsFile(f.app, contextPath, { period: "weekly" }, settings), /not found/);
+});
+
+test("weekly goals follow the active locale at the year boundary", () => {
+	const locale = moment.locale();
+	try {
+		const f = fixture({ date: "2026-12-28" });
+		f.add(contextPath);
+		for (const [language, stem] of [["en", "2027-W01"], ["en-gb", "2026-W53"]]) {
+			moment.locale(language);
+			const file = f.add("Journal/Weekly/" + stem + ".md");
+			assert.equal(resolveGoalsFile(f.app, contextPath, { period: "weekly" }, settings), file);
+		}
+	} finally { moment.locale(locale); }
 });
 
 test("extracts only tasks from the first matching section, including nested tasks and subheadings", () => {
