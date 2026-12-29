@@ -822,6 +822,7 @@
 }
 /* Quotes */
 .qol-quote { position: relative; }
+.qol-quote-item + .qol-quote-item { margin-top: var(--size-4-4); }
 .qol-quote .callout { position: relative; margin: 0; }
 .qol-quote .callout-title { padding-right: 38px; }
 .qol-quote .callout-title-inner a.qol-quote-source, .qol-quote .callout-title-inner a.qol-quote-source:hover { color: inherit; font: inherit; text-decoration: none; }

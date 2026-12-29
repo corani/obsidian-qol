@@ -1,17 +1,23 @@
 import { parseYaml, stringifyYaml } from "obsidian";
 
-export interface QuoteConfig { filter: string[]; quote?: string }
-export interface QuoteCandidate { path: string; tags: string[]; markdown: string }
+export interface QuoteConfig { filter: string[]; author?: string; count: number; quote?: string }
+export interface QuoteCandidate { path: string; tags: string[]; authors: string[]; markdown: string }
 
 export function parseQuoteConfig(source: string): QuoteConfig {
 	const value = parseYaml(source) ?? {};
 	if (typeof value !== "object" || Array.isArray(value)) throw new Error("Quote options must be YAML properties.");
-	for (const key of Object.keys(value)) if (!["filter", "quote"].includes(key)) throw new Error("Unknown quote option: " + key);
+	for (const key of Object.keys(value)) if (!["filter", "author", "count", "quote"].includes(key)) throw new Error("Unknown quote option: " + key);
 	const filter = value.filter ?? [];
 	if (!Array.isArray(filter) || filter.some(tag => typeof tag !== "string" || !tag.trim().replace(/^#/, ""))) throw new Error("Quote filter must be a list of tags.");
 	if (value.quote != null && typeof value.quote !== "string") throw new Error("Pinned quote must be a note name or path.");
-	return { filter: filter.map(normalizeTag), quote: value.quote?.trim() || undefined };
+	if (value.author != null && typeof value.author !== "string") throw new Error("Quote author must be a name or wikilink.");
+	const count = value.count ?? 1;
+	if (!Number.isSafeInteger(count) || count < 0) throw new Error("Quote count must be a non-negative integer (0 means all).");
+	return { filter: filter.map(normalizeTag), author: value.author?.trim() || undefined, count, quote: count === 1 ? value.quote?.trim() || undefined : undefined };
 }
+
+function normalizeAuthor(author: string): string { return author.trim().replace(/^\[\[|\]\]$/g, "").split("|")[0].replace(/\.md$/i, "").split("/").pop()!.trim().toLowerCase(); }
+export function quoteAuthors(value: unknown): string[] { return (Array.isArray(value) ? value : [value]).filter((author): author is string => typeof author === "string").map(normalizeAuthor).filter(Boolean); }
 
 function normalizeTag(tag: string): string { return tag.trim().replace(/^#/, "").toLowerCase(); }
 export function matchesQuoteTags(tags: string[], filter: string[]): boolean {
@@ -28,9 +34,13 @@ export function quoteHash(filename: string): number {
 	return hash >>> 0;
 }
 
-export function selectQuote<T extends QuoteCandidate>(quotes: T[], filename: string, filter: string[]): T | undefined {
-	const candidates = quotes.filter(quote => matchesQuoteTags(quote.tags, filter)).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-	return candidates.length ? candidates[quoteHash(filename) % candidates.length] : undefined;
+export function selectQuotes<T extends QuoteCandidate>(quotes: T[], filename: string, config: QuoteConfig): T[] {
+	const author = config.author && normalizeAuthor(config.author);
+	const candidates = quotes.filter(quote => matchesQuoteTags(quote.tags, config.filter) && (!author || quote.authors.includes(author)))
+		.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+	if (!config.count || !candidates.length) return candidates;
+	const start = quoteHash(filename) % candidates.length;
+	return Array.from({ length: Math.min(config.count, candidates.length) }, (_, i) => candidates[(start + i) % candidates.length]);
 }
 
 export function extractQuoteCallout(content: string): string | undefined {
@@ -61,7 +71,8 @@ export function extractQuoteCallout(content: string): string | undefined {
 }
 
 export function quoteSource(source: string, path?: string): string {
-	parseQuoteConfig(source);
+	const config = parseQuoteConfig(source);
+	if (path && config.count !== 1) throw new Error("Pinning requires count: 1.");
 	const value = parseYaml(source) ?? {};
 	if (path) value.quote = path.replace(/\.md$/, "");
 	else delete value.quote;

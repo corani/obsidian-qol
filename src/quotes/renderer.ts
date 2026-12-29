@@ -1,7 +1,7 @@
 import { Component, MarkdownRenderChild, MarkdownRenderer, Notice, setIcon } from "obsidian";
 import type { App, MarkdownPostProcessorContext } from "obsidian";
 import type { Quote, QuoteIndex } from "./index";
-import { parseQuoteConfig, quoteSource, selectQuote, updateQuoteBlock } from "./model";
+import { parseQuoteConfig, quoteSource, selectQuotes, updateQuoteBlock } from "./model";
 
 export class QuoteBlock extends MarkdownRenderChild {
 	private closed = false;
@@ -24,28 +24,33 @@ export class QuoteBlock extends MarkdownRenderChild {
 		root.className = "qol-quote";
 		try {
 			const config = parseQuoteConfig(this.source);
-			const selected = config.quote ? this.index.resolve(config.quote, this.ctx.sourcePath)
-				: selectQuote(this.index.all(), this.ctx.sourcePath.split("/").pop() ?? "", config.filter);
-			if (selected) await MarkdownRenderer.render(this.app, selected.markdown, root, selected.path, component);
-			else root.createDiv({ cls: "qol-quote-empty", text: config.quote
+			const pinned = config.quote ? this.index.resolve(config.quote, this.ctx.sourcePath) : undefined;
+			const selected = config.quote ? pinned ? [pinned] : []
+				: selectQuotes(this.index.all(), this.ctx.sourcePath.split("/").pop() ?? "", config);
+			for (const quote of selected) {
+				const item = root.createDiv({ cls: "qol-quote-item" });
+				await MarkdownRenderer.render(this.app, quote.markdown, item, quote.path, component);
+				if (revision !== this.revision || this.closed) return;
+				const title = item.querySelector<HTMLElement>(".callout-title-inner");
+				if (title) {
+					const contents = Array.from(title.childNodes);
+					const link = title.createEl("a", {
+						cls: "qol-quote-source internal-link",
+						attr: { href: quote.path, "data-href": quote.path },
+					});
+					link.append(...contents);
+				}
+			}
+			if (!selected.length) root.createDiv({ cls: "qol-quote-empty", text: config.quote
 				? "Pinned quote not found. The note must have type: quote and a [!quote] callout."
 				: "No matching quote notes with a [!quote] callout." });
 			if (revision !== this.revision) return;
-			const title = root.querySelector<HTMLElement>(".callout-title-inner");
-			if (selected && title) {
-				const contents = Array.from(title.childNodes);
-				const link = title.createEl("a", {
-					cls: "qol-quote-source internal-link",
-					attr: { href: selected.path, "data-href": selected.path },
-				});
-				link.append(...contents);
-			}
-			if (selected || config.quote) {
+			if (config.count === 1 && (selected.length || config.quote)) {
 				const button = (root.querySelector<HTMLElement>(".callout") ?? root).createEl("button", {
 					cls: "qol-quote-pin clickable-icon", attr: { type: "button", "aria-label": config.quote ? "Unpin quote" : "Pin quote", "aria-pressed": String(!!config.quote), title: config.quote ? "Unpin quote" : "Pin quote" },
 				});
 				setIcon(button, config.quote ? "pin-off" : "pin");
-				button.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); void this.pin(config.quote ? undefined : selected, button); });
+				button.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); void this.pin(config.quote ? undefined : selected[0], button); });
 			}
 		} catch (error) { root.empty(); root.createDiv({ cls: "qol-quote-empty", text: error instanceof Error ? error.message : "Could not show quote." }); }
 		if (revision === this.revision && !this.closed) this.containerEl.replaceChildren(root);
