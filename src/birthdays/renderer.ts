@@ -54,7 +54,7 @@ export class BirthdaysBlock extends MarkdownRenderChild {
 		const showTitle = config.showTitle ?? this.settings.showTitle;
 		const persons = resolvePersons(this.app, this.settings, this.ctx.sourcePath, config);
 
-		const block = el.createDiv({ cls: "ol-block" });
+		const block = el.createDiv({ cls: "ol-block birthdays-block markdown-rendered" });
 		if (showTitle) {
 			const header = block.createDiv({ cls: "ol-block__header" });
 			header.createSpan({ cls: "ol-block__title", text: title });
