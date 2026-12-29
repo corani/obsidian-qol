@@ -209,6 +209,10 @@
 
 /* ── Birthdays ────────────────────────────────────────────────────────────── */
 
+.birthdays-block {
+	padding-bottom: var(--size-4-2);
+}
+
 .birthdays-table {
 	width: 100%;
 	border-collapse: collapse;
@@ -221,18 +225,11 @@
 	font-weight: var(--font-semibold);
 	color: var(--text-muted);
 	padding: var(--size-4-1) var(--size-4-2);
-	border: none;
-	border-bottom: 1px solid var(--background-modifier-border) !important;
 }
 
 .birthdays-table td {
 	padding: var(--size-4-1) var(--size-4-2);
 	color: var(--text-normal);
-	border: none !important;
-}
-
-.birthdays-table tbody tr:last-child td {
-	padding-bottom: var(--size-4-2);
 }
 
 .birthdays-table tbody tr:hover td {
@@ -819,7 +816,7 @@
 .qol-quote { position: relative; }
 .qol-quote-item + .qol-quote-item { margin-top: var(--size-4-4); }
 .qol-quote .callout { position: relative; margin: 0; }
-.qol-quote .callout-content { margin-top: 8px; margin-bottom: 8px; }
+.qol-quote .callout-content { margin-top: 0; margin-bottom: 8px; padding-top: 0; }
 .qol-quote .qol-quote-collapsed > .callout-content { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; max-height: 5lh; overflow: hidden; }
 .qol-quote .qol-quote-collapsed > .callout-content > p { margin: 0; }
 .qol-quote .qol-quote-collapsed > .callout-content > p + p { margin-top: 1lh; }
