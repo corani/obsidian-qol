@@ -5,6 +5,21 @@ Configure all of them from one settings pane.
 
 ## Features
 
+### Quotes
+
+`qol-quote` renders the first `[!quote]` callout from a note with `type: quote`,
+preserving its Markdown and attribution. `filter` is an optional list of tags;
+matching any tag qualifies, including descendant tags such as `work/software`
+when filtering for `work`. An empty filter includes all eligible quote notes.
+
+Selection uses a stable hash of the containing note filename modulo the number
+of matches sorted by vault path. It stays the same across reloads and devices
+until the matching set or filename changes. The top-right pin button saves the
+selected note path in `quote`; click again to unpin. A pinned quote overrides
+the filter and remains selected when other quotes are added. `quote` also accepts
+a manually entered note name, vault path, or quoted wikilink. Missing pinned
+notes produce a message rather than silently choosing another quote.
+
 ### Maps
 
 `qol-map` blocks and **Maps: Open map** show the current note or all vault locations.
