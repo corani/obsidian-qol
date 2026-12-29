@@ -1,6 +1,7 @@
 import { ItemView, Menu, Notice, setIcon, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import type QolPlugin from "../main";
 import { orderEntries, reorderPaths } from "../stickers/model";
+import { availableName, copyEntry, createEntry, EntryNameModal, renameEntry, searchFolder } from "./actions";
 
 export const NAVIGATOR_TYPE = "qol-navigator";
 const DRAG_TYPE = "application/x-qol-navigator";
@@ -110,6 +111,29 @@ export class NavigatorView extends ItemView {
 		row.addEventListener("contextmenu", event => {
 			event.preventDefault();
 			const menu = new Menu();
+			if (folder) {
+				for (const [kind, title, icon, initial] of [
+					["md", "New note", "square-pen", "Untitled"], ["folder", "New folder", "folder-plus", "Untitled folder"],
+					["canvas", "New canvas", "layout-dashboard", "Untitled"], ["base", "New base", "table", "Untitled"],
+				] as const) menu.addItem(entry => entry.setTitle(title).setIcon(icon).onClick(() => {
+					const extension = kind === "folder" ? "" : `.${kind}`;
+					const name = availableName(this.app, file, initial, extension);
+					new EntryNameModal(this.app, title, extension ? name.slice(0, -extension.length) : name, async value => {
+						const created = await createEntry(this.app, file, value, kind);
+						if (!this.settings.expanded.includes(file.path)) { this.settings.expanded.push(file.path); this.persist(); }
+						if (created instanceof TFile) this.openNote(created, false);
+					}).open();
+				}));
+				menu.addSeparator();
+			}
+			menu.addItem(entry => entry.setTitle("Make a copy").setIcon("copy").onClick(() => {
+				void copyEntry(this.app, file).then(copy => { if (copy instanceof TFile) this.openNote(copy, false); })
+					.catch(error => this.plugin.reportError("Could not copy item", error));
+			}));
+			if (folder) menu.addItem(entry => entry.setTitle("Search in folder").setIcon("folder-search").onClick(() => {
+				void searchFolder(this.app, file).catch(error => this.plugin.reportError("Could not search folder", error));
+			}));
+			menu.addSeparator();
 			this.app.workspace.trigger("file-menu", menu, file, "qol-navigator");
 			if (!this.plugin.settings.stickers.enabled) this.plugin.stickers.addMenu(menu, file);
 			if (folder) menu.addItem(entry => entry
@@ -127,6 +151,13 @@ export class NavigatorView extends ItemView {
 						.setDisabled(!target || this.reordering).onClick(() => { if (target) void this.reorder(file, target, offset > 0); }));
 				}
 			}
+			menu.addSeparator();
+			menu.addItem(entry => entry.setTitle("Rename...").setIcon("pencil").onClick(() => {
+				new EntryNameModal(this.app, "Rename", file instanceof TFile ? file.basename : file.name, value => renameEntry(this.app, file, value)).open();
+			}));
+			menu.addItem(entry => entry.setTitle("Delete").setIcon("trash-2").setWarning(true).onClick(() => {
+				void this.app.fileManager.promptForDeletion(file).catch(error => this.plugin.reportError("Could not delete item", error));
+			}));
 			menu.showAtMouseEvent(event);
 		});
 		row.addEventListener("dragstart", event => {
