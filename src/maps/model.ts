@@ -2,7 +2,7 @@ import { parseYaml, stringifyYaml } from "obsidian";
 
 export type Coordinates = [number, number];
 export interface MapSettings { secret: string; folder: string; template: string }
-export const DEFAULT_MAP_SETTINGS: MapSettings = { secret: "", folder: "Places", template: "templates/QOL-Place.md" };
+export const DEFAULT_MAP_SETTINGS: MapSettings = { secret: "", folder: "Places", template: "templates/Place.md" };
 export interface MapConfig { center?: Coordinates; zoom?: number; height: number; query: "" | "$filename$" }
 export interface MapLocation { label: string; coordinates: Coordinates; path?: string; line?: number; sticker?: unknown }
 export const FENCE = String.fromCharCode(96).repeat(3);
