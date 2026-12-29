@@ -833,10 +833,11 @@
 .qol-map-canvas .leaflet-control-attribution a { color: #176898; }
 .qol-map-canvas .leaflet-bar a { color: #333; background: white; }
 .qol-map-canvas .leaflet-popup-content-wrapper, .qol-map-canvas .leaflet-popup-tip, .qol-map-canvas .leaflet-tooltip { background: var(--background-primary); color: var(--text-normal); }
+.qol-map-canvas .qol-map-marker, .qol-map-canvas .qol-map-pin { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
 .qol-map-pin { position: relative; display: block; width: 30px; height: 38px; color: var(--text-normal); filter: drop-shadow(0 2px 2px #0004); transform-origin: 15px 37px; transition: transform 120ms ease; }
-.qol-map-pin-shape { display: block; width: 30px; height: 38px; fill: var(--background-secondary); stroke: var(--text-muted); stroke-width: 1; }
+.qol-map-canvas .qol-map-pin-shape { position: absolute; display: block; left: 0; top: 0.787px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50% 50% 50% 0; border: 1px solid var(--text-muted); background: var(--background-secondary); transform: rotate(-45deg); }
 .qol-map-pin.is-focused { color: var(--text-on-accent); }
-.qol-map-pin.is-focused .qol-map-pin-shape { fill: var(--interactive-accent); stroke: var(--interactive-accent); }
+.qol-map-canvas .qol-map-pin.is-focused .qol-map-pin-shape { background: var(--interactive-accent); border-color: var(--interactive-accent); }
 .qol-map-pin-sticker { position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1; }
 .qol-map-pin-sticker svg { width: 18px; height: 18px; }
 .qol-map-pin-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

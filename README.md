@@ -24,10 +24,10 @@ a place, inserting a geo link or inline map, or copying coordinates. Inline maps
 save the preview center, zoom, and chosen query. The optional location checkbox
 replaces the entire existing location; leaving it unchecked preserves metadata.
 
-New places default to `Places` and `templates/QOL-Place.md`. The template uses plain
+New places default to `Places` and `templates/Place.md`. The template uses plain
 `{{title}}`, `{{aliases}}`, `{{location}}`, `{{date}}`, `{{created}}`, and `{{updated}}`
 placeholders. Leave frontmatter placeholders unquoted to preserve typed arrays.
-The starter template is in `tests/fixtures/maps/QOL-Place.md`. Existing Map View
+The starter template is in `tests/fixtures/maps/Place.md`. Existing Map View
 blocks and templates are not migrated.
 
 ### One Line

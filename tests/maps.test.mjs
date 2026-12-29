@@ -116,9 +116,9 @@ test("save refuses concurrent edits and removed targets", async () => {
 });
 
 test("create uses typed template values, creates folders, and refuses collisions", async () => {
-	const template = await readFile("tests/fixtures/maps/QOL-Place.md", "utf8");
-	const files = new Map([["templates/QOL-Place.md", template]]);
-	const plugin = { settings: { maps: { folder: "Places/New", template: "templates/QOL-Place.md" }, utilities: { timestampFormat: "YYYY-MM-DD HH:mm" } }, app: { vault: {
+	const template = await readFile("tests/fixtures/maps/Place.md", "utf8");
+	const files = new Map([["templates/Place.md", template]]);
+	const plugin = { settings: { maps: { folder: "Places/New", template: "templates/Place.md" }, utilities: { timestampFormat: "YYYY-MM-DD HH:mm" } }, app: { vault: {
 		getAbstractFileByPath: path => files.has(path), getFileByPath: path => files.has(path) ? path : null, read: async path => files.get(path),
 		createFolder: async path => files.set(path, ""), create: async (path, content) => { files.set(path, content); return { path }; },
 	} } };

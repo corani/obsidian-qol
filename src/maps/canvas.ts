@@ -45,14 +45,7 @@ export class MapCanvas extends Component {
 	private icon(location: MapLocation, focused: boolean): L.DivIcon {
 		const element = this.root.ownerDocument.createElement("span");
 		element.className = "qol-map-pin" + (focused ? " is-focused" : "");
-		const shape = this.root.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
-		shape.setAttribute("viewBox", "0 0 30 38");
-		shape.setAttribute("class", "qol-map-pin-shape");
-		shape.setAttribute("aria-hidden", "true");
-		const path = this.root.ownerDocument.createElementNS(shape.namespaceURI, "path");
-		path.setAttribute("d", "M15 37C12 32 1 24 1 15a14 14 0 1 1 28 0C29 24 18 32 15 37Z");
-		shape.appendChild(path);
-		element.appendChild(shape);
+		element.createSpan({ cls: "qol-map-pin-shape", attr: { "aria-hidden": "true" } });
 		const sticker = element.createSpan({ cls: "qol-map-pin-sticker" });
 		if (!paintSticker(sticker, location.sticker)) sticker.createSpan({ cls: "qol-map-pin-dot" });
 		return L.divIcon({ html: element, className: "qol-map-marker", iconSize: [30, 38], iconAnchor: [15, 37] });
