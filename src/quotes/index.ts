@@ -1,6 +1,6 @@
 import { Component, getAllTags, TFile } from "obsidian";
 import type { App } from "obsidian";
-import { extractQuoteCallout } from "./model";
+import { extractQuoteCallout, quoteAuthors } from "./model";
 import type { QuoteCandidate } from "./model";
 
 export interface Quote extends QuoteCandidate { file: TFile }
@@ -39,10 +39,11 @@ export class QuoteIndex extends Component {
 			const markdown = extractQuoteCallout(await this.app.vault.cachedRead(file));
 			if (this.stopped || this.revisions.get(path) !== revision) return;
 			const tags = getAllTags(cache) ?? [];
+			const authors = quoteAuthors(cache?.frontmatter?.author);
 			const previous = this.entries.get(path);
 			if (!markdown) { this.drop(path); return; }
-			if (previous?.markdown === markdown && JSON.stringify(previous.tags) === JSON.stringify(tags)) return;
-			this.entries.set(path, { path, file, markdown, tags });
+			if (previous?.markdown === markdown && JSON.stringify(previous.tags) === JSON.stringify(tags) && JSON.stringify(previous.authors) === JSON.stringify(authors)) return;
+			this.entries.set(path, { path, file, markdown, tags, authors });
 			this.notify();
 		} catch { if (!this.stopped && this.revisions.get(path) === revision) this.drop(path); }
 	}

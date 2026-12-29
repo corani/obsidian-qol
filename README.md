@@ -11,14 +11,24 @@ Configure all of them from one settings pane.
 preserving its Markdown and attribution. `filter` is an optional list of tags;
 matching any tag qualifies, including descendant tags such as `work/software`
 when filtering for `work`. An empty filter includes all eligible quote notes.
+`author` optionally filters the author frontmatter by name or quoted wikilink
+(case-insensitive, using the linked note name). Author and tag filters both apply.
+
+`count` defaults to 1. Set it to a positive integer for up to that many distinct
+quotes, shown as consecutive callouts, or 0 for all matches sorted by vault path.
+Each callout header links to its source note.
 
 Selection uses a stable hash of the containing note filename modulo the number
 of matches sorted by vault path. It stays the same across reloads and devices
-until the matching set or filename changes. The top-right pin button saves the
+until the matching set or filename changes. For multiple quotes, selection continues
+through the sorted matches from that starting point, wrapping without duplicates.
+The top-right pin button saves the
 selected note path in `quote`; click again to unpin. A pinned quote overrides
-the filter and remains selected when other quotes are added. `quote` also accepts
+tag and author filters and remains selected when other quotes are added. `quote` also accepts
 a manually entered note name, vault path, or quoted wikilink. Missing pinned
 notes produce a message rather than silently choosing another quote.
+Pinning is available only with `count: 1`; other counts hide the pin button and
+ignore any saved `quote` value.
 
 ### Maps
 

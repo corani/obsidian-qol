@@ -16,14 +16,14 @@ const { outputFiles } = await build({
 		` }));
 	} }],
 });
-const { parseQuoteConfig, matchesQuoteTags, quoteHash, selectQuote, extractQuoteCallout, updateQuoteBlock, quoteSource, QuoteIndex, TFile } = await import(
+const { parseQuoteConfig, matchesQuoteTags, quoteHash, quoteAuthors, selectQuotes, extractQuoteCallout, updateQuoteBlock, quoteSource, QuoteIndex, TFile } = await import(
 	"data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
 const fence = "```";
 const block = source => fence + "qol-quote\n" + (source ? source + "\n" : "") + fence;
 
 test("quote options validate tags and optional pinned names", () => {
-	assert.deepEqual(parseQuoteConfig(""), { filter: [], quote: undefined });
-	assert.deepEqual(parseQuoteConfig(JSON.stringify({ filter: ["#Work", " life "], quote: " [[Quotes/A]] " })), { filter: ["work", "life"], quote: "[[Quotes/A]]" });
+	assert.deepEqual(parseQuoteConfig(""), { filter: [], author: undefined, count: 1, quote: undefined });
+	assert.deepEqual(parseQuoteConfig(JSON.stringify({ filter: ["#Work", " life "], quote: " [[Quotes/A]] " })), { filter: ["work", "life"], author: undefined, count: 1, quote: "[[Quotes/A]]" });
 	for (const value of [[], false, 3, { filter: "work" }, { filter: [null] }, { filter: ["#"] }, { quote: 4 }, { folder: "Quotes" }]) assert.throws(() => parseQuoteConfig(JSON.stringify(value)));
 });
 
@@ -35,17 +35,61 @@ test("tag filters match any tag and include descendant tags", () => {
 	assert.equal(matchesQuoteTags([], []), true);
 });
 
+test("author and count options validate and disable saved pins for multiple results", () => {
+	assert.deepEqual(parseQuoteConfig(JSON.stringify({ author: " [[Carl Jung]] ", count: 0, quote: "Quotes/A" })), { filter: [], author: "[[Carl Jung]]", count: 0, quote: undefined });
+	assert.equal(parseQuoteConfig(JSON.stringify({ count: 2, quote: "Quotes/A" })).quote, undefined);
+	assert.equal(parseQuoteConfig(JSON.stringify({ count: 1, quote: "Quotes/A" })).quote, "Quotes/A");
+	for (const value of [{ author: [] }, { author: 42 }, ...[-1, 1.5, "2", true, Number.MAX_SAFE_INTEGER + 1].map(count => ({ count }))])
+		assert.throws(() => parseQuoteConfig(JSON.stringify(value)));
+	for (const count of [0, 2]) assert.throws(() => quoteSource(JSON.stringify({ count }), "Quotes/A.md"), /Pinning requires count: 1/);
+	const source = JSON.stringify({ author: "Carl Jung", count: 1, filter: ["life"] });
+	assert.deepEqual(JSON.parse(quoteSource(source, "Quotes/A.md")), { author: "Carl Jung", count: 1, filter: ["life"], quote: "Quotes/A" });
+});
+
+test("author names, linked paths, and author lists combine with tag filters", () => {
+	assert.deepEqual(quoteAuthors(["[[People/Carl Jung.md|Jung]]", " Steve Jobs ", null, 7]), ["carl jung", "steve jobs"]);
+	assert.deepEqual(quoteAuthors(undefined), []);
+	const quotes = [
+		{ path: "A", authors: quoteAuthors("[[Carl Jung]]"), tags: ["work/software"] },
+		{ path: "B", authors: quoteAuthors("Carl Jung"), tags: ["life"] },
+		{ path: "C", authors: quoteAuthors("[[Steve Jobs]]"), tags: ["work"] },
+		{ path: "D", authors: [], tags: ["work"] },
+	];
+	for (const author of ["Carl Jung", " carl jung ", "[[People/Carl Jung|Jung]]"]) {
+		assert.deepEqual(selectQuotes(quotes, "Page.md", { filter: [], author, count: 0 }).map(q => q.path), ["A", "B"]);
+		assert.deepEqual(selectQuotes(quotes, "Page.md", { filter: ["work"], author, count: 0 }).map(q => q.path), ["A"]);
+	}
+	assert.deepEqual(selectQuotes(quotes, "Page.md", { filter: [], author: "Carl", count: 0 }), []);
+});
+
+test("multiple quotes remain stable, wrap without duplicates, cap at matches, and show all in path order", () => {
+	const quotes = ["C", "B", "A"].map(path => ({ path, tags: [], authors: [] }));
+	const config = { filter: [], count: 2 };
+	const selected = selectQuotes(quotes, "Page.md", config);
+	assert.equal(selected.length, 2);
+	assert.equal(new Set(selected).size, 2);
+	assert.deepEqual(selectQuotes([...quotes].reverse(), "Page.md", config), selected);
+	assert.equal(selected[0], selectQuotes(quotes, "Page.md", { ...config, count: 1 })[0]);
+	const capped = selectQuotes(quotes, "Page.md", { ...config, count: 100 });
+	assert.deepEqual(capped.slice(0, 2), selected);
+	assert.equal(capped.length, 3);
+	assert.equal(new Set(capped).size, 3);
+	assert.deepEqual(selectQuotes(quotes, "Page.md", { ...config, count: 0 }).map(q => q.path), ["A", "B", "C"]);
+	assert.deepEqual(selectQuotes([], "Page.md", config), []);
+	assert.deepEqual(selectQuotes(quotes, "Page.md", { ...config, filter: ["missing"] }), []);
+});
+
 test("selection is deterministic, independent of input order, and uses hash modulo sorted candidates", () => {
 	assert.equal(quoteHash("hello"), 0x4f9f2cab);
 	const quotes = ["B", "A", "C"].map(name => ({ path: "Quotes/" + name + ".md", tags: [name === "A" ? "work" : "life"], markdown: ">[!quote]\n>" + name }));
 	const expected = [...quotes].sort((a, b) => a.path < b.path ? -1 : 1)[quoteHash("2026-12-29.md") % 3];
-	assert.equal(selectQuote(quotes, "2026-12-29.md", []), expected);
-	assert.equal(selectQuote([...quotes].reverse(), "2026-12-29.md", []), expected);
-	assert.equal(selectQuote(quotes, "2026-12-29.md", ["missing", "work"]).path, "Quotes/A.md");
-	assert.equal(selectQuote(quotes, "2026-12-29.md", ["missing"]), undefined);
+	assert.equal(selectQuotes(quotes, "2026-12-29.md", { filter: [], count: 1 })[0], expected);
+	assert.equal(selectQuotes([...quotes].reverse(), "2026-12-29.md", { filter: [], count: 1 })[0], expected);
+	assert.equal(selectQuotes(quotes, "2026-12-29.md", { filter: ["missing", "work"], count: 1 })[0].path, "Quotes/A.md");
+	assert.equal(selectQuotes(quotes, "2026-12-29.md", { filter: ["missing"], count: 1 })[0], undefined);
 	const extra = { path: "Quotes/0.md", tags: [], markdown: ">[!quote]\n>New" };
 	const sorted = [extra, ...quotes].sort((a, b) => a.path < b.path ? -1 : 1);
-	assert.equal(selectQuote([...quotes, extra], "2026-12-29.md", []), sorted[quoteHash("2026-12-29.md") % 4]);
+	assert.equal(selectQuotes([...quotes, extra], "2026-12-29.md", { filter: [], count: 1 })[0], sorted[quoteHash("2026-12-29.md") % 4]);
 });
 
 test("extracts the original multiline quote callout and author links, omitting commentary", () => {
@@ -110,6 +154,15 @@ test("quote index includes only valid quote notes and refreshes tags, deletions,
 	cache.get(files[0].path).frontmatter.tags = ["life"];
 	events.changed(files[0]); await new Promise(resolve => setTimeout(resolve, 0));
 	assert.deepEqual(index.all()[0].tags, ["life", "#inline"]);
+	cache.get(files[0].path).frontmatter.author = "[[Carl Jung]]";
+	events.changed(files[0]); await new Promise(resolve => setTimeout(resolve, 0));
+	assert.deepEqual(index.all()[0].authors, ["carl jung"]);
+	cache.get(files[0].path).frontmatter.author = ["[[Steve Jobs]]", "[[Brian Eno]]"];
+	events.changed(files[0]); await new Promise(resolve => setTimeout(resolve, 0));
+	assert.deepEqual(index.all()[0].authors, ["steve jobs", "brian eno"]);
+	delete cache.get(files[0].path).frontmatter.author;
+	events.changed(files[0]); await new Promise(resolve => setTimeout(resolve, 0));
+	assert.deepEqual(index.all()[0].authors, []);
 	events.delete(files[0]);
 	assert.equal(index.all().length, 0);
 	index.onunload();
