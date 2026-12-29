@@ -104,7 +104,7 @@ export async function updateView(app: App, view: MarkdownView, settings: LinksSe
 		const markdown = buildMarkdown(settings, backlinks, outlinks);
 
 		const footerEl = document.createElement("div");
-		footerEl.className = FOOTER_CLS;
+		footerEl.className = `${FOOTER_CLS} markdown-rendered`;
 		footerEl.setAttribute(FOOTER_KEY_ATTR, key);
 		container.appendChild(footerEl);
 		watchEditorLayout(view, footerEl, container);

@@ -272,11 +272,6 @@
 	padding-bottom: var(--size-4-6);
 }
 
-.links-footer h2 {
-	margin-top: var(--size-4-3);
-	margin-bottom: var(--size-4-3);
-}
-
 .cm-sizer:has(.links-footer) .cm-content {
 	padding-bottom: 0 !important;
 }
