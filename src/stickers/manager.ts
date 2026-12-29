@@ -198,7 +198,7 @@ export class StickerManager extends Component {
 		let icon: string | null = null;
 		let file: TFile | null = null;
 		let raw: string | null = null;
-		if (this.settings.enabled && this.settings[mode] && href && !link.isContentEditable) {
+		if (this.settings.enabled && this.settings[mode] && href && !link.isContentEditable && !link.classList.contains("qol-quote-source")) {
 			if (link.classList.contains("external-link")) {
 				icon = externalLinkIcon(href) ?? "external-link";
 				key = `external:${icon}`;

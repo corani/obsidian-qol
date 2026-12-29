@@ -86,13 +86,13 @@ function linkFixture(mode = "source") {
 		contains: () => true,
 	};
 	const view = { file: { path: "Journal/Today.md" }, containerEl: root, getMode: () => mode };
-	const link = (href, { external = false, editable = false, embedded = false } = {}) => {
+	const link = (href, { external = false, editable = false, embedded = false, quoteSource = false } = {}) => {
 		const children = [];
 		const element = {
 			dataset: {},
 			ownerDocument: document,
 			isContentEditable: editable,
-			classList: { contains: name => external && name === "external-link" },
+			classList: { contains: name => (external && name === "external-link") || (quoteSource && name === "qol-quote-source") },
 			getAttribute: name => name === "data-href" || name === "href" ? element.href : null,
 			href,
 			matches: () => true,
@@ -147,6 +147,22 @@ test("rendered links follow editor/reading settings and do not decorate editable
 	settings.enabled = false;
 	manager.decorateViewLinks(root, view);
 	assert.equal(property.children.length, 0);
+});
+
+test("quote headers never gain a duplicate sticker, including after refresh in either view mode", () => {
+	for (const mode of ["source", "preview"]) {
+		const { manager, root, view, links, link } = linkFixture(mode);
+		const header = link("People/A.md", { quoteSource: true });
+		const author = link("People/A.md");
+		header.prepend({ raw: "old sticker" });
+		links.push(header, author);
+		manager.decorateViewLinks(root, view);
+		assert.equal(header.children.length, 0);
+		assert.equal(author.children.length, 1);
+		manager.decorateReading(root, view.file.path);
+		assert.equal(header.children.length, 0);
+		assert.equal(author.children.length, 1);
+	}
 });
 
 test("observes late block links and changed property targets, then disconnects on unload", () => {
