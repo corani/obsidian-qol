@@ -820,6 +820,25 @@
 	font-size: var(--font-ui-small);
 	overflow-wrap: anywhere;
 }
+/* Quotes */
+.qol-quote { position: relative; }
+.qol-quote .callout { position: relative; margin: 0; }
+.qol-quote .callout-title { padding-right: 38px; }
+.qol-quote .callout-title-inner a.qol-quote-source, .qol-quote .callout-title-inner a.qol-quote-source:hover { color: inherit; font: inherit; text-decoration: none; }
+.qol-quote .callout-title-inner a.qol-quote-source:hover { text-decoration: underline; }
+.qol-quote-source > .qol-link-sticker { display: none; }
+.qol-quote .qol-quote-pin { position: absolute; top: 4px; right: 6px; width: 28px; height: 24px; min-height: 24px; padding: 4px 6px; background: transparent; border: 0; box-shadow: none; color: var(--text-muted); opacity: 0; pointer-events: none; }
+.qol-quote:hover .qol-quote-pin, .qol-quote:focus-within .qol-quote-pin, .cm-embed-block:hover .qol-quote-pin, .cm-embed-block:focus-within .qol-quote-pin { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .qol-quote .qol-quote-pin { opacity: 1; pointer-events: auto; } }
+.qol-quote .qol-quote-pin:hover, .qol-quote .qol-quote-pin:focus-visible { background: var(--background-modifier-hover); color: var(--text-normal); }
+.qol-quote .qol-quote-pin[aria-pressed="true"] { color: var(--interactive-accent); }
+.qol-quote-pin svg { width: 16px; height: 16px; }
+.qol-quote-empty { padding: 10px 42px 10px 10px; color: var(--text-muted); }
+.markdown-source-view.mod-cm6 .edit-block-button { opacity: 1 !important; color: var(--text-muted); background: transparent; }
+.markdown-source-view.mod-cm6 .cm-embed-block .qol-quote-pin { right: 42px; }
+.markdown-source-view.mod-cm6 .cm-embed-block .qol-quote .callout-title { padding-right: 74px; }
+.markdown-source-view.mod-cm6 .cm-embed-block .qol-quote-empty { padding-right: 78px; }
+
 /* Maps */
 .qol-geo-link { cursor: pointer; }
 .qol-map { width: 100%; min-width: 0; }

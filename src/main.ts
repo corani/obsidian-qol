@@ -16,6 +16,8 @@ import { TimerController } from "./timer/controller";
 import { normalizePresets } from "./timer/model";
 import { CrosspointSync } from "./crosspoint/sync";
 import { MapsManager } from "./maps/manager";
+import { QuoteIndex } from "./quotes/index";
+import { QuoteBlock } from "./quotes/renderer";
 
 export default class QolPlugin extends Plugin {
 	settings: QolSettings = DEFAULT_SETTINGS;
@@ -28,6 +30,9 @@ export default class QolPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 		this.maps = this.addChild(new MapsManager(this));
+		const quotes = this.addChild(new QuoteIndex(this.app));
+		this.registerMarkdownCodeBlockProcessor("qol-quote", (source, el, ctx) =>
+			ctx.addChild(new QuoteBlock(this.app, quotes, source, el, ctx)));
 		this.crosspoint = new CrosspointSync(this);
 		this.addCommand({ id: "crosspoint-sync-library", name: "Crosspoint: Sync library", callback: () => this.crosspoint.sync() });
 		this.addCommand({
