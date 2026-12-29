@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
 	stdin: {
-		contents: 'export { NavigatorView } from "./src/navigator/view"; export { TFile, TFolder } from "obsidian";',
+		contents: 'export { NavigatorView } from "./src/navigator/view"; export * from "./src/navigator/actions"; export { TFile, TFolder, Menu } from "obsidian";',
 		resolveDir: process.cwd(),
 		loader: "ts",
 	},
@@ -35,7 +35,16 @@ const { outputFiles } = await build({
 					export class TFolder {
 						constructor(path, children = []) { this.path = path; this.name = path; this.children = children; }
 					}
-					export class Menu {}
+					export class Menu {
+						items = [];
+						addSeparator() { return this; }
+						addItem(callback) {
+							const item = { setTitle(title) { this.title = title; return this; }, setIcon() { return this; }, setDisabled() { return this; }, setWarning() { return this; }, onClick(callback) { this.click = callback; return this; } };
+							callback(item); this.items.push(item); return this;
+						}
+						showAtMouseEvent() { Menu.last = this; }
+					}
+					export class Modal {}
 					export class Notice {}
 					export const setIcon = () => {};
 				`,
@@ -43,7 +52,7 @@ const { outputFiles } = await build({
 		},
 	}],
 });
-const { NavigatorView, TFile, TFolder } = await import(
+const { NavigatorView, TFile, TFolder, Menu, createEntry, renameEntry, copyEntry, searchFolder, entryName } = await import(
 	`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
 );
 
@@ -86,10 +95,11 @@ function fixture(order = []) {
 			getRoot: () => root,
 			getAbstractFileByPath: path => root.children.find(file => file.path === path),
 		},
-		workspace: { getLeaf: () => ({ openFile: async file => { opened.push(file.path); } }) },
+		workspace: { getLeaf: () => ({ openFile: async file => { opened.push(file.path); } }), trigger: (_event, menu) => menu.addItem(item => item.setTitle("Move folder to...").onClick(() => {})) },
+		fileManager: { promptForDeletion: async file => { edited.push(`delete:${file.path}`); return false; } },
 	};
 	const plugin = {
-		settings: { navigator: { hiddenPaths: [], expanded: [] } },
+		settings: { navigator: { hiddenPaths: [], expanded: [] }, stickers: { enabled: true } },
 		stickers: {
 			folderNote: file => file === folder ? folderNote : null,
 			navigationOrder: () => order,
@@ -185,4 +195,83 @@ test("dragging files shows the before/after indicator, defers redraws and saves 
 		delete globalThis.HTMLElement;
 		delete globalThis.Node;
 	}
+});
+
+test("folder menus add file operations alongside contributed actions and use native delete confirmation", async () => {
+	globalThis.HTMLElement = Element;
+	try {
+		const { view, edited } = fixture();
+		await view.open(new Element());
+		const [folder, file] = view.contentEl.children[1].children.map(item => item.children[0]);
+		folder.events.contextmenu({ preventDefault() {} });
+		const titles = Menu.last.items.map(item => item.title);
+		for (const title of ["New note", "New folder", "New canvas", "New base", "Make a copy", "Search in folder", "Move folder to...", "Open folder note", "Move up", "Move down", "Rename...", "Delete"])
+			assert.equal(titles.filter(value => value === title).length, 1, title);
+		Menu.last.items.find(item => item.title === "Delete").click();
+		await new Promise(setImmediate);
+		assert.deepEqual(edited, ["delete:Brain"]);
+		file.events.contextmenu({ preventDefault() {} });
+		assert.equal(Menu.last.items.some(item => item.title.startsWith("New ") || item.title === "Search in folder"), false);
+		for (const title of ["Make a copy", "Rename...", "Delete"]) assert.ok(Menu.last.items.some(item => item.title === title));
+	} finally { delete globalThis.HTMLElement; }
+});
+
+function actionFixture() {
+	const root = new TFolder("/");
+	const folder = new TFolder("Books"); folder.parent = root;
+	const files = new Map([[root.path, root], [folder.path, folder]]);
+	const calls = [];
+	const app = {
+		vault: {
+			getAbstractFileByPath: path => files.get(path),
+			create: async (path, content) => { const file = new TFile(path); files.set(path, file); calls.push(["create", path, content]); return file; },
+			createFolder: async path => { const file = new TFolder(path); files.set(path, file); calls.push(["folder", path]); return file; },
+			copy: async (file, path) => { calls.push(["copy", file.path, path]); return file; },
+		},
+		fileManager: { renameFile: async (file, path) => { calls.push(["rename", file.path, path]); } },
+	};
+	return { app, root, folder, files, calls };
+}
+
+test("new entries stay inside the selected folder, preserve explicit extensions, and initialize canvas and base", async () => {
+	const { app, root, folder, calls } = actionFixture();
+	await createEntry(app, folder, "Novel", "md");
+	await createEntry(app, folder, "Sketch.canvas", "canvas");
+	await createEntry(app, folder, "Library", "base");
+	await createEntry(app, folder, "Series", "folder");
+	await createEntry(app, root, "Root note", "md");
+	assert.deepEqual(calls, [["create", "Books/Novel.md", ""], ["create", "Books/Sketch.canvas", '{"nodes":[],"edges":[]}'], ["create", "Books/Library.base", "views:\n  - type: table\n    name: Table\n"], ["folder", "Books/Series"], ["create", "Root note.md", ""]]);
+	await assert.rejects(createEntry(app, folder, "Novel.md", "md"), /already exists/);
+	for (const name of ["", ".", "..", "../Outside", "A/B", "A\\B", "A.", "A:B", "A?B", "A\x00B"]) assert.throws(() => entryName(name));
+	assert.equal(entryName(" New name "), "New name");
+});
+
+test("rename uses the link-aware file manager and copy chooses a free sibling name for notes and folders", async () => {
+	const { app, root, folder, files, calls } = actionFixture();
+	const file = new TFile("Books/Novel.md"); file.parent = folder; files.set(file.path, file);
+	await renameEntry(app, file, "Renamed");
+	await renameEntry(app, folder, "Library");
+	assert.deepEqual(calls, [["rename", "Books/Novel.md", "Books/Renamed.md"], ["rename", "Books", "Library"]]);
+	files.set("Books/Renamed.md", new TFile("Books/Renamed.md"));
+	await assert.rejects(renameEntry(app, file, "Renamed"), /already exists/);
+	files.set("Books/Novel copy.md", new TFile("Books/Novel copy.md"));
+	files.set("Books/Novel copy 1.md", new TFile("Books/Novel copy 1.md"));
+	await copyEntry(app, file);
+	await copyEntry(app, folder);
+	assert.deepEqual(calls.slice(2), [["copy", "Books/Novel.md", "Books/Novel copy 2.md"], ["copy", "Books", "Books copy"]]);
+	await assert.rejects(renameEntry(app, root, "Other"), /vault root/);
+	await assert.rejects(copyEntry(app, root), /vault root/);
+	files.delete(file.path);
+	await assert.rejects(renameEntry(app, file, "Gone"), /no longer exists/);
+	files.delete(folder.path);
+	await assert.rejects(createEntry(app, folder, "Gone", "md"), /no longer exists/);
+});
+
+test("folder search reuses the search leaf with a quoted descendant path", async () => {
+	const { app, folder } = actionFixture();
+	const states = [];
+	const leaf = { setViewState: async state => states.push(state) };
+	app.workspace = { getLeavesOfType: type => type === "search" ? [leaf] : [], revealLeaf: async target => assert.equal(target, leaf) };
+	await searchFolder(app, folder);
+	assert.deepEqual(states, [{ type: "search", state: { query: 'path:"Books/"' } }]);
 });

@@ -270,6 +270,13 @@ sticker: 1f4dd              # emoji hex code
 
 ### Navigator and folder notes
 
+Folder context menus include New note, New folder, New canvas, New base, and
+Search in folder. Files and folders support Make a copy, Rename, and Delete,
+alongside plugin-contributed actions and Navigator ordering controls. Creation
+and renaming prompt for a name; copies get an unused sibling name. Renaming
+updates links through Obsidian, and deletion uses its confirmation and trash
+preferences.
+
 A left-sidebar folder and note tree, enabled by default. Open it with the ribbon button
 or **Quality of Life: Open Navigator**. Click a folder to open its same-name folder
 note (`Brain/Brain.md`); use the chevron to expand/collapse its contents. Folders without
