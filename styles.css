@@ -824,11 +824,22 @@
 .qol-quote { position: relative; }
 .qol-quote-item + .qol-quote-item { margin-top: var(--size-4-4); }
 .qol-quote .callout { position: relative; margin: 0; }
+.qol-quote .callout-content { margin-top: 8px; margin-bottom: 8px; }
+.qol-quote .qol-quote-collapsed > .callout-content { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; max-height: 5lh; overflow: hidden; }
+.qol-quote .qol-quote-collapsed > .callout-content > p { margin: 0; }
+.qol-quote .qol-quote-collapsed > .callout-content > p + p { margin-top: 1lh; }
+.qol-quote .qol-quote-expandable::after { content: ""; display: block; width: 7px; height: 7px; margin: 6px auto 2px; border-right: 1.5px solid var(--text-muted); border-bottom: 1.5px solid var(--text-muted); transform: rotate(225deg); opacity: 0.6; pointer-events: none; }
+.qol-quote .qol-quote-expandable.qol-quote-collapsed::after { transform: rotate(45deg); }
+.qol-quote .callout-content > :first-child { margin-top: 0; }
+.qol-quote .callout-content > :last-child { margin-bottom: 0; }
+.qol-quote .qol-quote-expandable { cursor: pointer; }
+.qol-quote .qol-quote-expandable:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .qol-quote .callout-title { padding-right: 38px; }
 .qol-quote .callout-title-inner a.qol-quote-source, .qol-quote .callout-title-inner a.qol-quote-source:hover { color: inherit; font: inherit; text-decoration: none; }
 .qol-quote .callout-title-inner a.qol-quote-source:hover { text-decoration: underline; }
 .qol-quote-source > .qol-link-sticker { display: none; }
 .qol-quote .qol-quote-pin { position: absolute; top: 4px; right: 6px; width: 28px; height: 24px; min-height: 24px; padding: 4px 6px; background: transparent; border: 0; box-shadow: none; color: var(--text-muted); opacity: 0; pointer-events: none; }
+.is-mobile .qol-quote .qol-quote-pin { position: absolute; top: 4px; bottom: auto; margin: 0; transform: none; opacity: 1; pointer-events: auto; }
 .qol-quote:hover .qol-quote-pin, .qol-quote:focus-within .qol-quote-pin, .cm-embed-block:hover .qol-quote-pin, .cm-embed-block:focus-within .qol-quote-pin { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .qol-quote .qol-quote-pin { opacity: 1; pointer-events: auto; } }
 .qol-quote .qol-quote-pin:hover, .qol-quote .qol-quote-pin:focus-visible { background: var(--background-modifier-hover); color: var(--text-normal); }

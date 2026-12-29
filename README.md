@@ -17,6 +17,10 @@ when filtering for `work`. An empty filter includes all eligible quote notes.
 `count` defaults to 1. Set it to a positive integer for up to that many distinct
 quotes, shown as consecutive callouts, or 0 for all matches sorted by vault path.
 Each callout header links to its source note.
+Long quotes initially show up to five lines. Click the callout background to
+expand or collapse it, or focus the callout and press Enter or Space. Links, pin
+buttons, and text selection keep their normal behavior. Each quote expands
+independently; expansion is temporary and does not change the source note.
 
 Selection uses a stable hash of the containing note filename modulo the number
 of matches sorted by vault path. It stays the same across reloads and devices
