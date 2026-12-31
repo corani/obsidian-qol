@@ -898,7 +898,10 @@
 	overflow-wrap: anywhere;
 }
 .qol-navi-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 8px; background-color: color-mix(in srgb, var(--callout-example) 10%, var(--background-primary)); border-radius: var(--radius-m) var(--radius-m) 0 0; }
-.qol-navi-main:only-child { border-radius: inherit; }
+.qol-navi-main:last-child { border-bottom-left-radius: var(--radius-m); border-bottom-right-radius: var(--radius-m); }
+.qol-navi-weather { width: 100%; aspect-ratio: 8 / 1; background-size: cover; background-position: center; border-radius: var(--radius-m) var(--radius-m) 0 0; }
+.qol-navi-weather:only-child { border-radius: inherit; }
+.qol-navi-weather + .qol-navi-main { border-top-left-radius: 0; border-top-right-radius: 0; }
 .qol-navi-previous { grid-column: 1; }
 .qol-navi-up { grid-column: 2; text-align: center; }
 .qol-navi-next { grid-column: 3; text-align: right; }

@@ -1,6 +1,6 @@
 import esbuild from "esbuild";
 import builtins from "builtin-modules";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "fs";
 
 const prod = process.argv[2] === "production";
 const outdir = "dist";
@@ -8,7 +8,9 @@ const outdir = "dist";
 mkdirSync(outdir, { recursive: true });
 copyFileSync("manifest.json", `${outdir}/manifest.json`);
 const leafletCss = readFileSync("node_modules/leaflet/dist/leaflet.css", "utf8").replace(/url\(images\/[^)]+\)/g, "none");
-writeFileSync(`${outdir}/styles.css`, leafletCss + "\n" + readFileSync("styles.css", "utf8"));
+const weatherCss = readdirSync("assets").filter(name => /^qol-[a-z-]+\.jpg$/.test(name)).sort().map(name =>
+	`.qol-navi-weather[data-weather="${name.slice(4, -4)}"] { background-image: url("data:image/jpeg;base64,${readFileSync(`assets/${name}`).toString("base64")}"); }`).join("\n");
+writeFileSync(`${outdir}/styles.css`, leafletCss + "\n" + readFileSync("styles.css", "utf8") + "\n" + weatherCss);
 
 const ctx = await esbuild.context({
 	entryPoints: ["src/main.ts"],

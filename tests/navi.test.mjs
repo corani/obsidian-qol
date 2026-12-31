@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { accessSync } from "node:fs";
 
 const { outputFiles } = await build({
 	entryPoints: ["src/navi/model.ts"], bundle: true, write: false, format: "esm", platform: "node",
@@ -12,7 +13,7 @@ const { outputFiles } = await build({
 		].join("\n") }));
 	} }],
 });
-const { parseNaviConfig, propertyLinks, resolveNavi } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
+const { parseNaviConfig, propertyLinks, resolveNavi, weatherBanner } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
 
 function fixture() {
 	const notes = new Map();
@@ -34,6 +35,40 @@ function fixture() {
 	};
 	return { app, add, notes };
 }
+
+test("weather follows the daily skill mapping and tolerates emoji presentation variants", () => {
+	for (const [emoji, expected] of [
+		["🌞", "sunny"], ["🌤️", "mostly-sunny"], ["⛅", "partially-sunny"],
+		["🌥️", "mostly-cloudy"], ["☁️", "cloudy"], ["🌦️", "sun-showers"],
+		["🌧️", "rainy"], ["⛈️", "thunderstorms"], ["🌨️", "snowy"], ["🌫️", "foggy"], ["💨", "windy"],
+	]) {
+		for (const value of [emoji, emoji.replace(/\uFE0F/g, ""), " " + emoji + "\uFE0E "])
+			assert.equal(weatherBanner({ weather: value }), expected);
+		accessSync("assets/qol-" + expected + ".jpg");
+	}
+});
+
+test("missing weather hides the banner while empty and unmapped values use the neutral asset", () => {
+	assert.equal(weatherBanner(), undefined);
+	assert.equal(weatherBanner({}), undefined);
+	for (const weather of [null, undefined, "", " ", "unknown", "🌈", "__proto__", "constructor", [], 0, false])
+		assert.equal(weatherBanner({ weather }), "neutral");
+	accessSync("assets/qol-neutral.jpg");
+});
+
+test("weather changes participate in resolved navigation, including notes with no navigation links", () => {
+	const { app, add, notes } = fixture();
+	add("Daily.md", { weather: "☁️" });
+	const resolve = () => resolveNavi(app, "Daily.md", { children: false, related: false });
+	assert.equal(resolve().weather, "cloudy");
+	assert.deepEqual(resolve().previous, []);
+	notes.get("Daily.md").frontmatter.weather = "🌞";
+	assert.equal(resolve().weather, "sunny");
+	notes.get("Daily.md").frontmatter.weather = null;
+	assert.equal(resolve().weather, "neutral");
+	delete notes.get("Daily.md").frontmatter.weather;
+	assert.equal(resolve().weather, undefined);
+});
 
 test("navigation defaults are opt-in and invalid options are reported", () => {
 	assert.deepEqual(parseNaviConfig(""), { related: false, children: false });
