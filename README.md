@@ -23,8 +23,13 @@ Both options default to `false`; an empty block shows just the navigation bar.
 of notes whose `up` links directly to the current note, sorted naturally by
 filename. Multiple parents are supported; descendants are not included.
 Both lists show a count and expand independently, with one link per line.
-Empty sections are omitted, and a block with no links renders nothing. Missing
+Empty sections are omitted, and a block with no links or weather renders nothing. Missing
 destinations remain clickable. Navigation refreshes when metadata changes.
+
+When a note has a `weather` property, its emoji selects a full-width 8:1 weather
+banner above the navigation links. The mapping follows the vault's daily skill.
+An empty or unrecognized value shows the neutral banner; an absent property
+shows no image. Images are bundled in the plugin stylesheet for offline use.
 
 ### Quotes
 

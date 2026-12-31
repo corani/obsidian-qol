@@ -22,13 +22,16 @@ export class NaviBlock extends MarkdownRenderChild {
 	}
 	private render(): void {
 		try {
-			const data = resolveNavi(this.app, this.ctx.sourcePath, parseNaviConfig(this.source));
-			const signature = JSON.stringify(data);
+			const { weather, ...data } = resolveNavi(this.app, this.ctx.sourcePath, parseNaviConfig(this.source));
+			const signature = JSON.stringify({ weather, ...data });
 			if (signature === this.signature) return;
 			this.signature = signature;
 			this.containerEl.empty();
-			if (!Object.values(data).some(links => links.length)) return;
+			if (!weather && !Object.values(data).some(links => links.length)) return;
 			const nav = this.containerEl.createEl("nav", { cls: "qol-navi", attr: { "aria-label": "Note navigation" } });
+			if (weather) nav.createDiv({ cls: "qol-navi-weather", attr: {
+				"data-weather": weather, role: "img", "aria-label": weather === "neutral" ? "Weather unspecified" : "Weather: " + weather.replace(/-/g, " "),
+			} });
 			if (data.previous.length || data.up.length || data.next.length) {
 				const row = nav.createDiv({ cls: "qol-navi-main" });
 				for (const key of ["previous", "up", "next"] as const) {

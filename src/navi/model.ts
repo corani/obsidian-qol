@@ -5,6 +5,18 @@ import { getDisplayTitle } from "../links/resolver";
 export interface NaviConfig { related: boolean; children: boolean }
 export interface NaviLink { href: string; title: string; missing: boolean }
 
+const WEATHER = new Map([
+	["🌞", "sunny"], ["🌤", "mostly-sunny"], ["⛅", "partially-sunny"],
+	["🌥", "mostly-cloudy"], ["☁", "cloudy"], ["🌦", "sun-showers"],
+	["🌧", "rainy"], ["⛈", "thunderstorms"], ["🌨", "snowy"], ["🌫", "foggy"], ["💨", "windy"],
+]);
+
+export function weatherBanner(frontmatter?: Record<string, unknown> | null): string | undefined {
+	if (!frontmatter || !Object.prototype.hasOwnProperty.call(frontmatter, "weather")) return;
+	const value = frontmatter.weather;
+	return typeof value === "string" ? WEATHER.get(value.replace(/[\uFE0E\uFE0F]/g, "").trim()) ?? "neutral" : "neutral";
+}
+
 export function parseNaviConfig(source: string): NaviConfig {
 	const value = parseYaml(source) ?? {};
 	if (typeof value !== "object" || Array.isArray(value)) throw new Error("Navigation options must be YAML properties.");
@@ -49,6 +61,7 @@ export function resolveNavi(app: App, sourcePath: string, config: NaviConfig) {
 		children.sort((a, b) => a.href.split("/").pop()!.localeCompare(b.href.split("/").pop()!, undefined, { numeric: true }) || a.href.localeCompare(b.href));
 	}
 	return {
+		weather: weatherBanner(fm),
 		previous: propertyLinks(app, fm?.previous, sourcePath),
 		up: propertyLinks(app, fm?.up, sourcePath),
 		next: propertyLinks(app, fm?.next, sourcePath),
