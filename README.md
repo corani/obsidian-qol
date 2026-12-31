@@ -5,6 +5,27 @@ Configure all of them from one settings pane.
 
 ## Features
 
+### Note navigation
+
+`qol-navi` displays the current note's `previous`, `up`, and `next` properties
+in a compact navigation bar. Properties accept a single wikilink or a list;
+explicit link labels and property order are preserved. Long titles wrap.
+
+````yaml
+```qol-navi
+related: true
+children: true
+```
+````
+
+Both options default to `false`; an empty block shows just the navigation bar.
+`related` adds a collapsed list of related links. `children` adds a collapsed list
+of notes whose `up` links directly to the current note, sorted naturally by
+filename. Multiple parents are supported; descendants are not included.
+Both lists show a count and expand independently, with one link per line.
+Empty sections are omitted, and a block with no links renders nothing. Missing
+destinations remain clickable. Navigation refreshes when metadata changes.
+
 ### Quotes
 
 `qol-quote` renders the first `[!quote]` callout from a note with `type: quote`,

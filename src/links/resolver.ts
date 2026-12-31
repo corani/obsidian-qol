@@ -5,7 +5,7 @@ export interface ResolvedLink {
 	displayTitle: string;
 }
 
-function getDisplayTitle(app: App, file: TFile): string {
+export function getDisplayTitle(app: App, file: TFile): string {
 	const fm = app.metadataCache.getFileCache(file)?.frontmatter;
 	if (fm) {
 		if (fm.name && typeof fm.name === "string") return fm.name;
